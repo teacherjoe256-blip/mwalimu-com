@@ -261,11 +261,11 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:#43856a;box-shado
  <div class="stats"><div class="stat"><b id="totalCount">0</b><span>ALL RESOURCES</span></div><div class="stat"><b id="publishedCount">0</b><span>PUBLISHED</span></div><div class="stat"><b id="draftCount">0</b><span>DRAFTS</span></div></div>
  <div class="grid">
   <section class="panel">
-   <h2 id="formTitle">Add a resource</h2><p class="hint">Choose the level, class and subject, then attach the document.</p>
+   <h2 id="formTitle">Add a resource</h2><p class="hint">Choose the level, class and subject, or select All for resources that apply broadly, then attach the document.</p>
    <form id="resourceForm">
     <label>Resource title *</label><input id="title" maxlength="180" required placeholder="e.g. S2 Chemistry – Acids and Bases">
     <label>Description</label><textarea id="description" maxlength="1000" placeholder="Briefly explain what teachers or learners will find in this resource."></textarea>
-    <div class="row"><div><label>Level *</label><select id="level" required><option value="primary">Primary</option><option value="secondary">Secondary</option></select></div><div><label>Class *</label><select id="classLevel" required></select></div></div>
+    <div class="row"><div><label>Level *</label><select id="level" required><option value="all">All levels</option><option value="primary">Primary</option><option value="secondary">Secondary</option></select></div><div><label>Class *</label><select id="classLevel" required></select></div></div>
     <div class="row"><div><label>Subject *</label><select id="subject" required></select></div><div><label>Term</label><select id="term"><option value="">Not specified</option><option value="term-1">Term 1</option><option value="term-2">Term 2</option><option value="term-3">Term 3</option></select></div></div>
     <label>Resource type *</label><select id="resourceType" required><option value="schemes-of-work">Schemes of Work</option><option value="lesson-plans">Lesson Plans</option><option value="notes">Notes & Learning Materials</option><option value="exercises">Exercises & Worksheets</option><option value="tests">Tests & Examinations</option><option value="other">Other</option></select>
     <label>Attach file *</label><input id="file" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.odt,.ods,.odp" required><div class="file-note">PDF and Office documents. Maximum 50 MB per file.</div>
@@ -322,7 +322,7 @@ const $=id=>document.getElementById(id);
 let user=null,resources=[],editing=null,recoveryMode=false;
 const subjects={primary:["English","Literacy","Mathematics","Science","Social Studies","Religious Education"],secondary:["Biology","Chemistry","English","Geography","History","ICT","Mathematics","Physics"]};
 function setStatus(id,msg,error=false){$(id).textContent=msg;$(id).classList.toggle("error",error)}
-function populateClasses(){const level=$("level").value;const vals=level==="primary"?["P1","P2","P3","P4","P5","P6","P7"]:["S1","S2","S3","S4","S5","S6"];const old=$("classLevel").value;$("classLevel").innerHTML=vals.map(v=>`<option>${v}</option>`).join("");if(vals.includes(old))$("classLevel").value=old;$("subject").innerHTML=subjects[level].map(v=>`<option>${v}</option>`).join("")}
+function populateClasses(){const level=$("level").value;const vals=level==="primary"?["P1","P2","P3","P4","P5","P6","P7"]:level==="secondary"?["S1","S2","S3","S4","S5","S6"]:["P1","P2","P3","P4","P5","P6","P7","S1","S2","S3","S4","S5","S6"];const old=$("classLevel").value;$("classLevel").innerHTML=`<option value="All">All</option>`+vals.map(v=>`<option value="${v}">${v}</option>`).join("");if(["All",...vals].includes(old))$("classLevel").value=old;else $("classLevel").value="All";const subjectVals=level==="all"?[...new Set([...subjects.primary,...subjects.secondary])]:subjects[level];const oldSubject=$("subject").value;$("subject").innerHTML=`<option value="All">All</option>`+subjectVals.map(v=>`<option value="${v}">${v}</option>`).join("");if(["All",...subjectVals].includes(oldSubject))$("subject").value=oldSubject;else $("subject").value="All"}
 $("level").addEventListener("change",populateClasses);populateClasses();
 
 function showApp(){ $("login").hidden=true;$("passwordReset").hidden=true;$("app").hidden=false;$("drawerUserEmail").textContent="Administrator";showAdminView("dashboardHome");loadResources();loadSiteContent(); }
