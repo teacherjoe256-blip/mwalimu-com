@@ -5,10 +5,10 @@ import re
 
 ROOT = Path(__file__).resolve().parent
 REPLACEMENTS = {
-    "About Mwalimu": "/about.html",
-    "Contact": "/contact.html",
-    "Privacy": "/privacy.html",
-    "Terms": "/terms.html",
+    "About Mwalimu": "/about",
+    "Contact": "/contact",
+    "Privacy": "/privacy",
+    "Terms": "/terms",
 }
 
 changed = []

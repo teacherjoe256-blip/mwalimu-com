@@ -37,3 +37,9 @@ IMPORTANT
 SEO improvements help search engines understand and discover the pages; they cannot guarantee first position for any keyword or guarantee that a WhatsApp invite itself ranks first. The community landing page is optimized for relevant searches such as teachers WhatsApp group Uganda and teachers community Uganda.
 
 After deployment, submit https://mwalimu.site/sitemap.xml in Google Search Console and inspect/request indexing for the updated public URLs.
+
+CLEAN URL STANDARD (30 NOV 2026)
+- Preferred public URLs use HTTPS and omit .html (for example https://mwalimu.site/resources).
+- Legacy .html URLs permanently redirect to the matching clean URL. Query strings are retained by the redirect unless a destination query is explicitly specified.
+- sitemap.xml lists only the preferred clean canonical URLs.
+- Public-page canonical and Open Graph URLs use the clean HTTPS URLs.
