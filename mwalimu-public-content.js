@@ -8,6 +8,19 @@
   if (!window.supabase || !window.supabase.createClient) return;
   const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
   const $ = (selector, root = document) => root.querySelector(selector);
+  // Cloudflare Pages serves clean URLs (/updates), so accept both /updates and /updates.html.
+  const isUpdatesPath = () => /\/updates(\.html)?\/?$/.test(location.pathname);
+  // Only allow web, mail and phone links from database content (blocks javascript: URLs).
+  function safeHref(value) {
+    const raw = String(value || '').trim();
+    if (!raw) return '';
+    try {
+      const url = new URL(raw, location.origin);
+      return ['http:', 'https:', 'mailto:', 'tel:'].includes(url.protocol) ? url.href : '';
+    } catch (error) {
+      return '';
+    }
+  }
 
   function el(tag, className, text) {
     const node = document.createElement(tag);
@@ -43,9 +56,9 @@
     String(item.body || item.summary || '').split(/\n{2,}/).map(x => x.trim()).filter(Boolean).forEach(paragraph => {
       body.append(el('p', '', paragraph));
     });
-    if (item.link_url) {
+    if (safeHref(item.link_url)) {
       const external = el('a', 'feature-cta', 'Open related link →');
-      external.href = item.link_url;
+      external.href = safeHref(item.link_url);
       external.target = '_blank';
       external.rel = 'noopener noreferrer';
       body.append(external);
@@ -62,7 +75,7 @@
     });
     if (!dialog.open && typeof dialog.showModal === 'function') dialog.showModal();
     else if (!dialog.open) dialog.setAttribute('open', '');
-    if (location.pathname.endsWith('/updates.html')) {
+    if (isUpdatesPath()) {
       history.replaceState(null, '', location.pathname + location.search + '#content-' + item.id);
     }
   }
@@ -89,25 +102,25 @@
     if (item.summary) copy.append(el('p', '', item.summary));
     const cta = el('a', 'feature-cta', type === 'update' ? 'Read more →' : 'Learn more →');
     if (type === 'update') {
-      if (location.pathname.endsWith('/updates.html')) {
+      if (isUpdatesPath()) {
         cta.href = '#';
         cta.addEventListener('click', event => {
           event.preventDefault();
           makeDetailOpener(item, allItems);
         });
       } else {
-        cta.href = '/updates.html?article=' + encodeURIComponent(item.id);
+        cta.href = '/updates?article=' + encodeURIComponent(item.id);
       }
-    } else if (item.link_url) {
-      cta.href = item.link_url;
-      if (/^https?:\/\//i.test(item.link_url)) {
+    } else if (safeHref(item.link_url)) {
+      cta.href = safeHref(item.link_url);
+      if (/^https?:\/\//i.test(item.link_url.trim())) {
         cta.target = '_blank';
         cta.rel = 'noopener noreferrer';
       }
     } else {
       cta.remove();
     }
-    if (type === 'update' || item.link_url) copy.append(cta);
+    if (type === 'update' || safeHref(item.link_url)) copy.append(cta);
     article.append(copy);
     return article;
   }
@@ -162,8 +175,8 @@
       const link = $('a', copy);
       if (heading) heading.textContent = first.title || '';
       if (paragraph) paragraph.textContent = first.summary || first.body || '';
-      if (link && first.link_url) {
-        link.href = first.link_url;
+      if (link && safeHref(first.link_url)) {
+        link.href = safeHref(first.link_url);
         link.textContent = 'Join the community →';
       } else if (link) link.hidden = true;
     }
@@ -175,9 +188,9 @@
         card.style.cssText = 'padding:16px;border:1px solid var(--line);border-radius:14px;background:white';
         card.append(el('h3', '', item.title || ''));
         if (item.summary) card.append(el('p', '', item.summary));
-        if (item.link_url) {
+        if (safeHref(item.link_url)) {
           const a = el('a', 'feature-cta', 'Find out more →');
-          a.href = item.link_url;
+          a.href = safeHref(item.link_url);
           card.append(a);
         }
         extra.append(card);

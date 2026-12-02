@@ -1,0 +1,22 @@
+# Mwalimu.site
+
+> Mwalimu.site is Uganda's digital platform for teachers. It brings together classroom resources for primary and secondary schools, teaching jobs and education vacancies, professional development courses, education news, practical AI tools for lesson preparation, and a teachers' WhatsApp community.
+
+Audience: teachers, school leaders and education workers in Uganda. Language: English (Uganda).
+
+## Main pages
+
+- [Home](https://mwalimu.site/): Overview of resources, jobs, updates, Academy, AI tools and community.
+- [Teaching resources](https://mwalimu.site/resources): Schemes of work, lesson plans, notes, exercises and tests for Ugandan primary (P1–P7) and secondary (S1–S6) classes.
+- [Teaching jobs](https://mwalimu.site/jobs): Current teacher, school leadership, lecturer and other education-sector vacancies in Uganda.
+- [Education updates](https://mwalimu.site/updates): Education news and school announcements for Uganda.
+- [Mwalimu Academy](https://mwalimu.site/academy): Professional development courses on digital teaching, curriculum, pedagogy, learner wellbeing and school leadership.
+- [Mwalimu AI](https://mwalimu.site/ai): Practical AI support for lesson preparation, classroom resources and everyday teaching tasks.
+- [Teachers community](https://mwalimu.site/community): Join the Mwalimu teachers WhatsApp community in Uganda.
+
+## About and policies
+
+- [About Mwalimu](https://mwalimu.site/about)
+- [Contact](https://mwalimu.site/contact): Phone, WhatsApp and email.
+- [Privacy policy](https://mwalimu.site/privacy)
+- [Terms of use](https://mwalimu.site/terms)
