@@ -69,3 +69,13 @@ After deploying
 1. Open https://mwalimu.site/sitemap.xml and confirm it lists /jobs/…, /resources/… URLs.
 2. In Google Search Console, resubmit the sitemap.
 3. Test one job URL in https://search.google.com/test/rich-results (expect "Job posting").
+
+GOOGLE INDEXING API FOR JOBS (3 DEC 2026)
+- Supabase Edge Function google-indexing-sync (code in supabase/functions/) runs every 15 minutes
+  via pg_cron job "mwalimu-google-indexing-sync" (SQL in supabase/migrations/).
+- It tells Google about new job pages (URL_UPDATED), closed jobs (URL_UPDATED so Google recrawls the
+  "closed"/noindex page) and removed/hidden jobs (URL_DELETED). What was sent is recorded in
+  public.mwalimu_indexing_state. Max 180 notifications/day (Google's default quota is 200).
+- It does nothing until the GOOGLE_SERVICE_ACCOUNT_JSON secret is added in
+  Supabase → Edge Functions → Secrets. That service account must be an Owner of the
+  mwalimu.site property in Google Search Console.
