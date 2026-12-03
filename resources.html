@@ -856,6 +856,7 @@
 </form>
 </div>
 </div>
+<script src="/mwalimu-slug.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
 <script>
     const SUPABASE_URL = "https://ilzbxafrtxfurccqdpub.supabase.co";
@@ -1093,6 +1094,19 @@
       }));
       resourcesLoaded = true;
       renderResources();
+      openRequestedDownload();
+    }
+    // Item pages (/resources/<slug>) link here with ?download=<id> to start that resource's download.
+    let requestedDownloadHandled = false;
+    function openRequestedDownload() {
+      if (requestedDownloadHandled) return;
+      requestedDownloadHandled = true;
+      const id = new URLSearchParams(location.search).get('download');
+      if (!id) return;
+      const button = resourceResults.querySelector(`[data-download-id="${CSS.escape(id)}"]`);
+      if (!button) return;
+      button.closest('article')?.scrollIntoView({ block: 'center' });
+      button.click();
     }
     function escapeHtml(value) {
       return String(value ?? '').replace(/[&<>"']/g, char => ({
@@ -1119,7 +1133,7 @@
       resourceResults.innerHTML = filtered.map(item => `
         <article class="library-resource-card">
           <div class="resource-card-top"><span class="resource-type-pill">${escapeHtml(item.category)}</span><span class="file-label">${escapeHtml(item.type)}</span></div>
-          <h4>${escapeHtml(item.title)}</h4>
+          <h4>${window.mwItemUrl ? `<a href="${escapeHtml(window.mwItemUrl('resources', item.title, item.id))}">${escapeHtml(item.title)}</a>` : escapeHtml(item.title)}</h4>
           <p>${escapeHtml(item.summary)}</p>
           <div class="resource-card-tags"><span>${escapeHtml(item.cls)}</span><span>${escapeHtml(item.subject)}</span><span>${escapeHtml(item.term)}</span></div>
           <div class="resource-card-bottom">
