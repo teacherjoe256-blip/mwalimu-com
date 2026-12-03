@@ -66,7 +66,7 @@
     more.replaceChildren();
     items.filter(x => x.id !== item.id).slice(0, 5).forEach(other => {
       const link = el('a', '', other.title);
-      link.href = '#';
+      link.href = itemUrl('updates', other) || '#';
       link.addEventListener('click', event => {
         event.preventDefault();
         makeDetailOpener(other, items);
@@ -79,6 +79,8 @@
       history.replaceState(null, '', location.pathname + location.search + '#content-' + item.id);
     }
   }
+  // Address of an item's own crawlable page (see /mwalimu-slug.js), or '' if unavailable.
+  const itemUrl = (section, item) => (window.mwItemUrl && item && item.id) ? window.mwItemUrl(section, item.title, item.id) : '';
   function buildSlide(item, type, allItems) {
     const article = el('article', 'feature-card carousel-slide');
     const imageUrl = item.image_url || '';
@@ -109,8 +111,11 @@
           makeDetailOpener(item, allItems);
         });
       } else {
-        cta.href = '/updates?article=' + encodeURIComponent(item.id);
+        cta.href = itemUrl('updates', item) || '/updates?article=' + encodeURIComponent(item.id);
       }
+    } else if (type === 'job' && itemUrl('jobs', item)) {
+      cta.href = itemUrl('jobs', item);
+      cta.textContent = 'View vacancy →';
     } else if (safeHref(item.link_url)) {
       cta.href = safeHref(item.link_url);
       if (/^https?:\/\//i.test(item.link_url.trim())) {
@@ -120,7 +125,7 @@
     } else {
       cta.remove();
     }
-    if (type === 'update' || safeHref(item.link_url)) copy.append(cta);
+    if (type === 'update' || (type === 'job' && itemUrl('jobs', item)) || safeHref(item.link_url)) copy.append(cta);
     article.append(copy);
     return article;
   }
@@ -200,7 +205,7 @@
   }
   async function loadPublishedContent() {
     const { data, error } = await client.from('mwalimu_site_content')
-      .select('id,content_type,title,summary,body,image_url,link_url,sort_order,created_at')
+      .select('id,content_type,title,summary,body,image_url,link_url,sort_order,created_at,admin_hidden')
       .eq('is_published', true)
       .order('sort_order', { ascending: true })
       .order('created_at', { ascending: false });
@@ -213,7 +218,7 @@
     const updates = byType('update');
     const hero = byType('hero');
     const ai = byType('ai');
-    const jobs = byType('job');
+    const jobs = byType('job').filter(row => !row.admin_hidden);
     const academy = byType('academy');
     const community = byType('community');
 

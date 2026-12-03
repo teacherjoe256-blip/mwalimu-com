@@ -43,3 +43,29 @@ CLEAN URL STANDARD (30 NOV 2026)
 - Legacy .html URLs permanently redirect to the matching clean URL. Query strings are retained by the redirect unless a destination query is explicitly specified.
 - sitemap.xml lists only the preferred clean canonical URLs.
 - Public-page canonical and Open Graph URLs use the clean HTTPS URLs.
+
+ITEM PAGES + LIVE SITEMAP (3 DEC 2026)
+Every published job, resource and education update now has its own crawlable page:
+- /jobs/<title>-<id>       JobPosting structured data (eligible for Google for Jobs)
+- /resources/<title>-<id>  LearningResource structured data + download button
+- /updates/<title>-<id>    NewsArticle structured data
+- /sitemap.xml             generated live from Supabase (static sitemap.xml removed)
+
+How it works
+- These are Cloudflare Pages Functions in /functions. They read Supabase with the public
+  key on each request (cached ~10 minutes), so anything published from the admin panel
+  gets its own page and sitemap entry automatically — no rebuild or file edit needed.
+- Unpublished/hidden items return 404 and drop out of the sitemap.
+- Jobs past their deadline stay reachable but show "closed", are marked noindex, lose
+  their JobPosting data and leave the sitemap (what Google requires for expired jobs).
+- If a title changes, the old address 301-redirects to the new one (the id is in the URL).
+- _routes.json limits Functions to /jobs/*, /resources/*, /updates/* and /sitemap.xml, so
+  every other page is still served as a plain static file.
+- mwalimu-slug.js builds the same URLs in the browser for the listing pages. It must stay
+  identical to slugFor() in functions/_lib/site.js.
+- /resources?level=Secondary&download=<id> opens the library and starts that download.
+
+After deploying
+1. Open https://mwalimu.site/sitemap.xml and confirm it lists /jobs/…, /resources/… URLs.
+2. In Google Search Console, resubmit the sitemap.
+3. Test one job URL in https://search.google.com/test/rich-results (expect "Job posting").
