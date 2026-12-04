@@ -8,10 +8,7 @@
   const VISITOR_KEY = "mwalimu_analytics_visitor_v1";
   const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   const PATH = location.pathname || "/";
-  // Cloudflare Pages serves clean URLs (/updates instead of /updates.html), and
-  // /admin is rewritten to the content manager, so match on a normalised page name.
-  const PAGE = PATH.replace(/\/+$/, "").replace(/\.html$/, "").split("/").pop() || "index";
-  const IS_ADMIN = PAGE === "mwalimu-admin-content-manager" || PAGE === "admin";
+  const IS_ADMIN = /mwalimu-admin-content-manager\.html$/.test(PATH);
 
   function getVisitorId() {
     try {
@@ -152,15 +149,15 @@
       });
     }
 
-    if (PAGE === "resources") decorateResources();
-    if (PAGE === "updates") {
+    if (/resources\.html$/.test(PATH)) decorateResources();
+    if (/updates\.html$/.test(PATH)) {
       decorateUpdates();
       document.addEventListener("click", event => {
         const button = event.target.closest("[data-open-update]");
         if (button) record("update_view", button.dataset.openUpdate);
       });
     }
-    if (PAGE === "jobs") decorateJobs();
+    if (/jobs\.html$/.test(PATH)) decorateJobs();
     if (IS_ADMIN) setupAdminAnalytics(client);
   }
 
@@ -242,7 +239,7 @@
     }
     if (!window.supabase?.createClient) {
       const loader = document.createElement("script");
-      loader.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0";
+      loader.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
       loader.onload = () => start(window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
         auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: "mwalimu-analytics-public" }
       }));
