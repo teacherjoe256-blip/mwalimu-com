@@ -480,7 +480,7 @@ const toolDefinitions={
       ['classLevel','Class / level','select','Primary 1|Primary 2|Primary 3|Primary 4|Primary 5|Primary 6|Primary 7|Senior 1|Senior 2|Senior 3|Senior 4|Senior 5|Senior 6|Other',true],
       ['paper','Question paper / questions','textarea','',true,'Paste the questions here'],
       ['marks','Total marks','number','',false,'Optional'],
-      ['style','Marking detail','select','Answers only|Detailed marking points|Analytical rubric with mark allocation',true],
+      ['style','Marking detail','select','NCDC scoring guide (possible responses and rubric)|Detailed marking points|Answers only',true],
       ['extra','Additional instructions','textarea','',false,'Optional']
     ]
   },
@@ -490,7 +490,7 @@ const toolDefinitions={
       ['subject','Subject','select','Biology|Chemistry|Physics|Mathematics|English|Geography|History|ICT|Other',true],
       ['classLevel','Class / level','select','Primary 1|Primary 2|Primary 3|Primary 4|Primary 5|Primary 6|Primary 7|Senior 1|Senior 2|Senior 3|Senior 4|Senior 5|Senior 6|Other',true],
       ['topic','Topic / learning area','text','',true,'Enter a topic'],
-      ['depth','Depth','select','Brief revision notes|Detailed classroom notes|Comprehensive notes with examples and activities',true],
+      ['depth','Type of notes','select','Brief notes|Detailed notes|Detailed notes with assessment',true],
       ['extra','Additional instructions','textarea','',false,'Optional']
     ]
   }
@@ -533,11 +533,12 @@ document.getElementById('detailsForm').addEventListener('submit',e=>{
   }else if(currentTool==='Scheme of work'){
     prompt=`Prepare a comprehensive scheme of work for ${subject}, ${level}, covering ${data.period}${data.year?' in '+data.year:''}. This is a term/year plan covering multiple topics and subtopics across ${data.weeks} teaching weeks, with ${data.lessons} lessons/periods per week. Syllabus topics or coverage guidance: ${data.topics}. Available resources: ${data.resources||'Suggest appropriate locally available resources'}. Special requirements: ${data.extra||'None'}. Organise it week by week in a clear table with week, topic, subtopics/content, learning outcomes, teaching and learning activities, instructional materials, references and assessment. Distribute the topics realistically across the entire selected period; do not make this a single-topic lesson plan. Align it with the relevant Ugandan curriculum.`;
   }else if(currentTool==='Examination paper'){
-    prompt=`Set a ${data.paperType} for ${subject}, ${level}. Topics to assess: ${data.scope}. Duration: ${data.duration}. Total marks: ${data.marks}. Difficulty: ${data.difficulty}. Additional instructions: ${data.extra||'None'}. Prepare clear instructions, a balanced range of appropriate questions, mark allocations and curriculum alignment for Uganda. Do not provide the marking guide unless requested separately.`;
+    prompt=`Set a ${data.paperType} for ${subject}, ${level}. Topics to assess: ${data.scope}. Duration: ${data.duration}. Total marks: ${data.marks}. Difficulty: ${data.difficulty}. Additional instructions: ${data.extra||'None'}. Prepare clear instructions and items aligned to the Ugandan curriculum; for Senior 1 to Senior 6 use the NCDC competency-based format (scenario-based items with a context, support material and tasks, and scores), not recall questions. Do not provide the marking guide unless requested separately.`;
   }else if(currentTool==='Marking guide'){
-    prompt=`Prepare a ${data.style.toLowerCase()} marking guide for ${subject}, ${level}, using these exact questions: ${data.paper}. Total marks: ${data.marks||'Use the marks shown in the questions'}. Additional instructions: ${data.extra||'None'}. Provide accurate expected answers, mark allocation and acceptable alternatives.`;
+    prompt=`Prepare a marking guide (${data.style}) for ${subject}, ${level}, using these exact questions: ${data.paper}. Total marks: ${data.marks||'Use the marks shown in the questions'}. Additional instructions: ${data.extra||'None'}. Provide accurate expected answers, mark allocation and acceptable alternatives.`;
   }else{
-    prompt=`Prepare ${data.depth.toLowerCase()} for ${subject}, ${level}, on "${data.topic}". Additional instructions: ${data.extra||'None'}. Align with the relevant Ugandan curriculum and organise the notes with clear headings, explanations, examples, learner activities and a short assessment.`;
+    const depthText={'Brief notes':'brief revision notes','Detailed notes':'detailed classroom notes','Detailed notes with assessment':'detailed notes with assessment'}[data.depth]||data.depth.toLowerCase();
+    prompt=`Prepare ${depthText} for ${subject}, ${level}, on "${data.topic}".${data.extra?` Additional instructions: ${data.extra}.`:''} Follow the official NCDC syllabus for this class.`;
   }
   promptBox.value=prompt;
   promptBox.style.height='auto';
