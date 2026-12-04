@@ -1,0 +1,11 @@
+{
+  // Cloudflare Worker for mwalimu.site: static files from the repository root plus the dynamic pages in worker/index.js.
+  "name": "mwalimu-com",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": ".",
+    "binding": "ASSETS",
+    "run_worker_first": ["/jobs/*", "/resources/*", "/updates/*", "/sitemap.xml"]
+  }
+}
