@@ -1,0 +1,25 @@
+# Cloudflare Pages response headers — https://developers.cloudflare.com/pages/configuration/headers/
+
+# Every page and file
+/*
+  # Clickjacking protection: no other site may show mwalimu.site inside a frame.
+  X-Frame-Options: DENY
+  Content-Security-Policy: frame-ancestors 'none'
+  # Stop browsers guessing file types (e.g. treating an upload as a script).
+  X-Content-Type-Options: nosniff
+  # Send only the domain (not full page URLs) to other websites.
+  Referrer-Policy: strict-origin-when-cross-origin
+  # The site never needs these device features.
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+
+# Admin tools must never appear in search engines or AI answers.
+/admin
+  X-Robots-Tag: noindex, nofollow, noarchive
+/admin/*
+  X-Robots-Tag: noindex, nofollow, noarchive
+/mwalimu-admin*
+  X-Robots-Tag: noindex, nofollow, noarchive
+
+# Helpful plain-text files for crawlers.
+/llms.txt
+  Content-Type: text/plain; charset=utf-8

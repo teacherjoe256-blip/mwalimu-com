@@ -5,86 +5,205 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="alternate icon" type="image/png" href="/favicon-32.png">
-<meta name="theme-color" content="#212121">
+<meta name="theme-color" content="#183729">
 <title>Mwalimu AI | Your Teaching Assistant</title>
 <meta name="description" content="Mwalimu AI — an AI teaching assistant built for Ugandan teachers.">
 <style>
-:root{--bg:#212121;--panel:#2b2b2b;--panel2:#303030;--line:#414141;--text:#ececec;--muted:#a5a5a5;--green:#8fc5a2;--green-dark:#315d45;--white:#fff}
-*{box-sizing:border-box}html,body{height:100%;margin:0}body{background:var(--bg);color:var(--text);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}button,input,select,textarea{font:inherit}button{cursor:pointer}
-.app{height:100%;min-height:600px;display:flex;overflow:hidden}.sidebar{width:270px;flex:0 0 270px;background:#171717;border-right:1px solid #303030;display:flex;flex-direction:column;padding:16px 12px;transition:margin .25s,width .25s;z-index:5}.sidebar.closed{margin-left:-270px}.side-brand{display:flex;align-items:center;gap:10px;padding:7px 9px 20px}.mark{width:31px;height:31px;border-radius:9px;background:#e6eee7;color:#244b35;display:grid;place-items:center;font-weight:900}.brand-name{font-weight:750;font-size:15px}.brand-sub{font-size:10px;color:#929292;margin-top:2px;letter-spacing:.5px}.new-chat{border:1px solid #454545;background:transparent;color:#eee;text-align:left;border-radius:9px;padding:11px 12px;font-size:13px;margin-bottom:25px}.new-chat:hover,.history button:hover{background:#2c2c2c}.side-label{font-size:11px;color:#858585;padding:0 10px;margin:0 0 8px}.history{display:grid;gap:3px}.history button{border:0;background:transparent;color:#c8c8c8;text-align:left;border-radius:7px;padding:9px 10px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.side-bottom{margin-top:auto;border-top:1px solid #333;padding:14px 8px 4px;display:flex;align-items:center;gap:10px}.avatar{width:30px;height:30px;border-radius:50%;background:#d6e6d9;color:#254b34;display:grid;place-items:center;font-size:12px;font-weight:800}.account{font-size:12px;color:#ddd}
-.main{min-width:0;flex:1;display:flex;flex-direction:column;position:relative}.topbar{height:58px;display:flex;align-items:center;justify-content:space-between;padding:0 21px;border-bottom:1px solid #303030}.top-left{display:flex;align-items:center;gap:14px}.hamburger{width:35px;height:35px;border:0;background:transparent;color:#ddd;border-radius:8px;font-size:21px}.hamburger:hover{background:#333}.top-title{font-size:14px;font-weight:650}.top-right{font-size:11px;color:#8c8c8c}
-.chat-area{flex:1;overflow:auto;display:flex;flex-direction:column;align-items:center;padding:0 22px 26px}.center-stage{width:min(820px,100%);margin:auto 0;display:flex;flex-direction:column;align-items:center;padding:65px 0 25px}.hero{text-align:center;margin-bottom:29px}.hero-mark{width:46px;height:46px;margin:0 auto 18px;border-radius:15px;background:#e6eee7;color:#244b35;display:grid;place-items:center;font-size:22px;font-weight:900}.hero h1{font-size:clamp(25px,4vw,34px);letter-spacing:-.9px;font-weight:650;margin:0 0 10px;color:#f4f4f4}.hero p{font-size:14px;color:#a5a5a5;margin:0;line-height:1.6}
-.tool-row{display:flex;justify-content:center;align-items:center;gap:9px;flex-wrap:wrap;margin:0 auto 25px;max-width:800px}.tool-chip{border:1px solid #505050;background:transparent;color:#d4d4d4;border-radius:22px;padding:9px 14px;font-size:12px;white-space:nowrap;transition:.15s}.tool-chip:hover,.tool-chip.active{background:#3b3b3b;border-color:#777;color:#fff}.tool-chip .sym{color:var(--green);margin-right:6px}
-.prompt-wrap{width:min(760px,100%);background:#2f2f2f;border:1px solid #4b4b4b;border-radius:17px;padding:13px 15px 11px;box-shadow:0 8px 30px #0002}.prompt-wrap:focus-within{border-color:#737373}.prompt-wrap textarea{width:100%;min-height:55px;max-height:160px;resize:vertical;border:0;outline:0;background:transparent;color:#eee;font-size:14px;line-height:1.55;padding:2px 2px 8px}.prompt-wrap textarea::placeholder{color:#929292}.prompt-bottom{display:flex;justify-content:space-between;align-items:center}.prompt-hint{font-size:10px;color:#858585}.send{width:34px;height:34px;border:0;border-radius:50%;background:#e8e8e8;color:#222;font-size:19px;font-weight:700}.send:hover{background:white}.footnote{font-size:10px;color:#747474;text-align:center;margin-top:16px}
-.modal-backdrop{position:fixed;inset:0;background:#0009;display:none;align-items:center;justify-content:center;padding:18px;z-index:20}.modal-backdrop.open{display:flex}.modal{width:min(470px,100%);background:#292929;border:1px solid #4a4a4a;border-radius:16px;padding:22px;box-shadow:0 25px 80px #0008}.modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:17px}.modal-head h2{font-size:17px;margin:0}.close{border:0;background:transparent;color:#aaa;font-size:23px}.modal-intro{font-size:12px;color:#aaa;line-height:1.5;margin:-7px 0 17px}.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field{display:grid;gap:6px}.field.full{grid-column:1/-1}.field label{font-size:11px;color:#bdbdbd}.field input,.field select,.field textarea{width:100%;border:1px solid #505050;border-radius:8px;background:#202020;color:#eee;padding:10px;font-size:12px;outline:0}.field textarea{min-height:75px;resize:vertical}.field input:focus,.field select:focus,.field textarea:focus{border-color:#86b99a}.modal-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:18px}.cancel,.continue{border-radius:8px;padding:9px 14px;font-size:12px}.cancel{border:1px solid #555;background:transparent;color:#ddd}.continue{border:0;background:#e8e8e8;color:#222;font-weight:700}
+:root{
+  --cream:#f7f4eb;--paper:#fffdf7;--forest:#244c3b;--forest-deep:#183729;--mint:#dcebe1;--mint-strong:#b9d5c3;
+  --ink:#1d2b24;--muted:#68766e;--line:#e5e7df;--gold:#B88A3B;--danger:#a3362b;--danger-bg:#fdf0ee;
+  --radius:22px;--shadow:0 16px 44px rgba(27,57,42,.09);--shadow-sm:0 6px 18px rgba(27,57,42,.07)
+}
+*{box-sizing:border-box}
+html,body{height:100%;min-height:100%;margin:0;overflow:hidden}
+body{background:var(--cream);color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit}button{cursor:pointer}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 
-@media(max-width:700px){.sidebar{position:absolute;inset:0 auto 0 0;width:270px;box-shadow:15px 0 45px #0008}.sidebar.closed{margin-left:-270px}.topbar{padding:0 13px}.top-right{display:none}.chat-area{padding:0 14px 20px}.center-stage{padding:40px 0 20px}.hero{margin-bottom:25px}.hero p{font-size:13px}.tool-row{gap:7px;margin-bottom:20px}.tool-chip{padding:8px 11px;font-size:11px}.fields{grid-template-columns:1fr}.field.full{grid-column:auto}}
+/* ---------- Layout ---------- */
+.app{height:100dvh;min-height:0;display:flex;overflow:hidden}
+.main{min-height:0;min-width:0;flex:1;display:flex;flex-direction:column;position:relative}
 
-/* Connected chat experience */
-.chat-area{align-items:stretch;padding:0 22px 18px}
-.center-stage{width:min(820px,100%);margin:0 auto;padding:36px 0 18px;min-height:100%;justify-content:flex-end}
-.hero{margin:auto auto 26px}
-.conversation{width:min(820px,100%);margin:0 auto 18px;display:flex;flex-direction:column;gap:18px}
-.message{display:flex;gap:12px;align-items:flex-start;width:100%}
+/* ---------- Sidebar (forest green, like the site footer) ---------- */
+.sidebar{width:276px;flex:0 0 276px;background:var(--forest-deep);color:#e7efe9;display:flex;flex-direction:column;padding:18px 14px;transition:margin .25s,width .25s;z-index:5}
+.sidebar.closed{margin-left:-276px}
+.side-brand{display:flex;align-items:center;gap:12px;padding:4px 6px 20px}
+.mark{width:44px;height:44px;flex:0 0 44px;border-radius:14px;background:var(--forest);display:grid;place-items:center;padding:8px;box-shadow:0 5px 14px rgba(0,0,0,.22)}
+.mark img{display:block;width:100%;height:100%;object-fit:contain}
+.brand-name{font-weight:850;font-size:20px;letter-spacing:-.04em;color:#fff;line-height:1.05}
+.brand-name span{color:var(--gold)}
+.brand-sub{font-size:11px;color:#a9c2b3;margin-top:4px}
+/* the shared site styles force a dark brand colour with !important; the sidebar is dark green, so override it here */
+.sidebar .brand-name{color:#fff!important;font-size:20px!important;letter-spacing:-.04em!important;line-height:1.05!important}
+.sidebar .brand-name span{color:var(--gold)!important}
+.new-chat{border:0;background:var(--mint);color:var(--forest-deep);text-align:center;border-radius:14px;padding:12px 14px;font-size:14px;font-weight:800;margin-bottom:22px;box-shadow:0 5px 14px rgba(0,0,0,.14);transition:background .15s,transform .15s}
+.new-chat:hover{background:#cfe2d5;transform:translateY(-1px)}
+.side-label{font-size:11px;font-weight:800;color:var(--gold);text-transform:uppercase;letter-spacing:.08em;padding:0 8px;margin:0 0 8px}
+.history{display:grid;gap:3px;overflow-y:auto;min-height:0}
+.history-empty{padding:10px 8px;color:#9db6a7;font-size:12px;line-height:1.55}
+.history button{width:100%;text-align:left;border:0;background:transparent;color:#d8e6dc;border-radius:11px;padding:10px 11px;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.history button:hover{background:rgba(255,255,255,.08)}
+.history button.active{background:rgba(255,255,255,.14);color:#fff;font-weight:700}
+.side-bottom{margin-top:auto;border-top:1px solid rgba(255,255,255,.14);padding:14px 6px 2px;display:flex;align-items:center;gap:11px;min-width:0}
+.avatar{width:34px;height:34px;flex:0 0 34px;border-radius:50%;background:var(--mint);color:var(--forest-deep);display:grid;place-items:center;font-size:13px;font-weight:850;text-transform:uppercase}
+.account{font-size:12px;color:#d8e6dc;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.side-site{display:block;margin:0 6px 14px;font-size:12px;color:#a9c2b3;text-decoration:none}
+.side-site:hover{color:#fff;text-decoration:underline}
+
+/* ---------- Top bar ---------- */
+.topbar{height:64px;flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;padding:0 22px;background:var(--paper);border-bottom:1px solid var(--line)}
+.top-left{display:flex;align-items:center;gap:12px}
+.hamburger{width:42px;height:42px;border:0;background:var(--mint);color:var(--forest-deep);border-radius:13px;font-size:19px;display:grid;place-items:center;transition:background .15s}
+.hamburger:hover{background:#cfe2d5}
+.top-title{font-size:16px;font-weight:850;letter-spacing:-.03em;color:var(--forest-deep)}
+.top-title span{color:var(--gold)}
+.top-link{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:9px 15px;border-radius:13px;background:var(--mint);color:var(--forest-deep);font-size:13px;font-weight:800;text-decoration:none;transition:background .15s}
+.top-link:hover{background:#cfe2d5}
+
+/* ---------- Conversation area ---------- */
+.chat-area{flex:1;min-height:0;min-width:0;display:block;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:0 22px 18px;scroll-behavior:auto}
+.center-stage{width:min(840px,100%);min-width:0;min-height:100%;margin:0 auto;padding:34px 0 20px;display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch}
+.hero{flex:1 0 auto;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;margin:0 0 26px}
+.hero[hidden]{display:none}
+.hero-mark{width:64px;height:64px;margin:0 auto 20px;border-radius:20px;background:var(--forest-deep);display:grid;place-items:center;padding:12px;box-shadow:var(--shadow)}
+.hero-mark img{display:block;width:100%;height:100%;object-fit:contain}
+.hero h1{font-size:clamp(26px,4.2vw,38px);line-height:1.12;letter-spacing:-.045em;font-weight:850;margin:0 0 12px;color:var(--forest-deep)}
+.hero h1 span{color:var(--gold)}
+.hero p{font-size:15px;color:var(--muted);margin:0;line-height:1.65;max-width:520px}
+.conversation{flex:0 0 auto;min-height:0;display:flex;flex-direction:column;gap:20px;margin:0 0 18px}
+
+/* ---------- Messages ---------- */
+.message{display:flex;gap:12px;align-items:flex-start;width:100%;min-width:0}
 .message.user{justify-content:flex-end}
-.message-badge{width:30px;height:30px;flex:0 0 30px;border-radius:50%;display:grid;place-items:center;background:#dcebe1;color:#244b35;font-size:12px;font-weight:900}
-.message-content{max-width:min(680px,calc(100% - 44px));padding:13px 16px;border-radius:15px;background:#303030;color:#ededed;font-size:14px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
-.message.user .message-content{background:#3b493f;color:#f5fff7}
-.message.pending .message-content{color:#aaa}
-.chat-compose{width:min(760px,100%);margin:0 auto}
-.prompt-wrap{width:100%}
-.prompt-wrap textarea{display:block}
-.send:disabled{opacity:.45;cursor:wait}
-.status-line{min-height:18px;margin:8px 4px 0;color:#aaa;font-size:11px;text-align:center}
-.status-line.error{color:#ffaaa3}
-.auth-gate{position:fixed;inset:0;z-index:50;background:#111e;display:none;align-items:center;justify-content:center;padding:20px}
-.auth-gate.show{display:flex}
-.auth-card{width:min(420px,100%);padding:26px;background:#292929;border:1px solid #484848;border-radius:17px;box-shadow:0 24px 70px #0009}
-.auth-card h2{margin:0 0 8px;font-size:21px}
-.auth-card p{margin:0 0 18px;color:#aaa;font-size:13px;line-height:1.55}
-.auth-card label{display:block;margin:12px 0 6px;color:#bbb;font-size:12px}
-.auth-card input{width:100%;padding:12px;border:1px solid #505050;border-radius:8px;background:#202020;color:#eee;outline:0}
-.auth-card input:focus{border-color:#86b99a}
-.auth-card button{margin-top:15px;width:100%;padding:12px;border:0;border-radius:9px;background:#dcebe1;color:#183729;font-weight:800}
-.auth-switch{display:block;margin-top:14px;text-align:center;color:#a8d2b4;font-size:12px;cursor:pointer}
-.auth-error{min-height:17px;margin-top:9px;color:#ffaaa3;font-size:11px}
-@media(max-width:700px){
- .chat-area{padding:0 13px 14px}
- .center-stage{padding:25px 0 12px}
- .conversation{gap:14px}
- .message-content{font-size:13px;padding:11px 13px}
- .chat-compose{padding-bottom:env(safe-area-inset-bottom)}
-}
+.message-badge{width:34px;height:34px;flex:0 0 34px;border-radius:11px;background:var(--forest-deep);display:grid;place-items:center;padding:6px;box-shadow:var(--shadow-sm)}
+.message-badge img{display:block;width:100%;height:100%;object-fit:contain}
+.message-body{min-width:0;flex:1;max-width:100%}
+.message-content{padding:15px 18px;border-radius:18px;font-size:15px;line-height:1.7;overflow-wrap:anywhere;min-width:0}
+.message.assistant .message-content{background:var(--paper);border:1px solid var(--line);box-shadow:var(--shadow-sm);color:var(--ink)}
+.message.user .message-content{max-width:min(620px,88%);background:var(--forest);color:#fff;border-bottom-right-radius:6px;white-space:pre-wrap}
+.message.error .message-content{background:var(--danger-bg);border-color:#efc9c4;color:var(--danger)}
+.message-actions{display:flex;gap:8px;margin:8px 4px 0}
+.msg-btn{border:0;background:var(--mint);color:var(--forest-deep);border-radius:999px;padding:7px 14px;font-size:12px;font-weight:800;transition:background .15s}
+.msg-btn:hover{background:#cfe2d5}
+.thinking{display:inline-flex;align-items:center;gap:10px;color:var(--muted);font-size:14px}
+.dots{display:inline-flex;gap:5px}
+.dots i{width:7px;height:7px;border-radius:50%;background:var(--gold);animation:mwBounce 1.2s infinite ease-in-out both}
+.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+@keyframes mwBounce{0%,80%,100%{transform:scale(.55);opacity:.45}40%{transform:scale(1);opacity:1}}
+.caret{display:inline-block;width:2px;height:1.05em;margin-left:2px;vertical-align:-.15em;background:var(--gold);animation:mwBlink 1s steps(1) infinite}
+@keyframes mwBlink{50%{opacity:0}}
 
+/* ---------- Formatted answer (markdown) ---------- */
+.md>*:first-child{margin-top:0}.md>*:last-child{margin-bottom:0}
+.md h1,.md h2,.md h3,.md h4{color:var(--forest-deep);line-height:1.25;letter-spacing:-.02em;margin:22px 0 10px}
+.md h1{font-size:22px;font-weight:850;padding-bottom:8px;border-bottom:2px solid var(--mint)}
+.md h2{font-size:18px;font-weight:800}
+.md h3{font-size:16px;font-weight:800}
+.md h4{font-size:15px;font-weight:800;color:var(--forest)}
+.md p{margin:0 0 12px}
+.md strong{font-weight:800;color:var(--forest-deep)}
+.md ul,.md ol{margin:0 0 12px;padding-left:24px}
+.md li{margin:4px 0;padding-left:2px}
+.md li::marker{color:var(--gold);font-weight:800}
+.md li>ul,.md li>ol{margin:4px 0 4px}
+.md code{background:#f1f6f1;border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:.9em}
+.md pre{background:#f1f6f1;border:1px solid var(--line);border-radius:12px;padding:12px 14px;overflow-x:auto;margin:0 0 12px}
+.md pre code{background:none;border:0;padding:0}
+.md blockquote{margin:0 0 12px;padding:8px 14px;border-left:4px solid var(--gold);background:#faf6ea;border-radius:0 10px 10px 0;color:#4a5750}
+.md hr{border:0;border-top:1px solid var(--line);margin:18px 0}
+.md a{color:var(--forest);font-weight:700;text-decoration:underline}
+.table-wrap{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 0 14px;border:1px solid var(--line);border-radius:14px;background:#fff}
+.md table{width:100%;min-width:520px;border-collapse:collapse;font-size:13px;line-height:1.55}
+.md th{background:var(--mint);color:var(--forest-deep);font-weight:800;text-align:left;white-space:nowrap}
+.md th,.md td{padding:9px 12px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);vertical-align:top}
+.md th:last-child,.md td:last-child{border-right:0}
+.md tr:last-child td{border-bottom:0}
+.md tbody tr:nth-child(even) td{background:#fbfcf8}
+.md td{min-width:110px}
 
-/* Layout and conversation-history fixes */
-html,body{height:100%;min-height:100%;overflow:hidden}
-.app{height:100dvh;min-height:0;overflow:hidden}
-.main{min-height:0;min-width:0}
-.chat-area{min-height:0;min-width:0;display:block;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
-.center-stage{min-height:100%;height:auto;min-width:0;margin:0 auto;padding:36px 0 24px;display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch}
-.hero{flex:1 0 auto;display:flex;flex-direction:column;justify-content:center;align-items:center;margin:0 0 28px}
-.conversation{flex:0 0 auto;min-height:0}
+/* ---------- Composer ---------- */
 .chat-compose{flex:0 0 auto;width:100%;margin-top:auto}
-.history{overflow-y:auto;min-height:0}
-.history-empty{padding:10px;color:#777;font-size:12px;line-height:1.5}
-.history button{width:100%;text-align:left;border:0;background:transparent;color:#ccc;border-radius:8px;padding:10px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.history button.active{background:#303030;color:#fff}
-.history button .history-date{display:block;color:#777;font-size:10px;margin-top:3px}
-.tool-fields-help{grid-column:1/-1;color:#999;font-size:11px;line-height:1.5;margin-top:-2px}
-.field input:invalid,.field select:invalid{box-shadow:none}
-.modal{max-height:85dvh;overflow-y:auto}
-@media(max-width:700px){
-  .app{height:100dvh;min-height:0}
-  .main{height:100%;min-height:0}
-  .chat-area{height:calc(100dvh - 58px);padding:0 14px 18px}
-  .center-stage{min-height:100%;padding:24px 0 20px}
-  .hero{min-height:36vh}
-  .conversation{margin-bottom:18px}
-  .chat-compose{padding-bottom:max(8px,env(safe-area-inset-bottom))}
-  .sidebar{height:100dvh}
-}
+.tool-row{display:flex;justify-content:center;align-items:center;gap:9px;flex-wrap:wrap;margin:0 auto 16px;max-width:820px}
+.tool-chip{border:0;background:var(--mint);color:var(--forest-deep);border-radius:999px;padding:10px 16px;font-size:13px;font-weight:800;white-space:nowrap;box-shadow:0 4px 12px rgba(24,55,41,.07);transition:background .15s,transform .15s}
+.tool-chip:hover{background:var(--mint-strong);transform:translateY(-1px)}
+.tool-chip .sym{color:var(--gold);margin-right:7px}
+.prompt-wrap{width:100%;background:var(--paper);border:1px solid var(--line);border-radius:22px;padding:13px 14px 11px 18px;box-shadow:var(--shadow);transition:border-color .15s,box-shadow .15s}
+.prompt-wrap:focus-within{border-color:var(--forest);box-shadow:0 0 0 3px rgba(36,76,59,.12),var(--shadow)}
+.prompt-wrap textarea{display:block;width:100%;min-height:54px;max-height:160px;resize:none;border:0;outline:0;background:transparent;color:var(--ink);font-size:15px;line-height:1.55;padding:2px 2px 8px}
+.prompt-wrap textarea::placeholder{color:#8a968f}
+.prompt-bottom{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.prompt-hint{font-size:11px;color:var(--muted)}
+.send{margin-left:auto;width:40px;height:40px;flex:0 0 40px;border:0;border-radius:50%;background:var(--forest-deep);color:#fff;display:grid;place-items:center;box-shadow:0 5px 14px rgba(24,55,41,.22);transition:background .15s,transform .15s}
+.send:hover{background:var(--forest);transform:translateY(-1px)}
+.send svg{width:18px;height:18px;display:block}
+.send .ico-stop{display:none}
+.send.stop{background:var(--gold)}
+.send.stop .ico-send{display:none}.send.stop .ico-stop{display:block}
+.status-line{min-height:18px;margin:9px 4px 0;color:var(--muted);font-size:12px;text-align:center}
+.status-line.error{color:var(--danger)}
+.footnote{font-size:11px;color:#8a968f;text-align:center;margin-top:8px}
 
+/* ---------- Dialogs ---------- */
+.modal-backdrop{position:fixed;inset:0;background:rgba(24,55,41,.5);display:none;align-items:center;justify-content:center;padding:18px;z-index:20}
+.modal-backdrop.open{display:flex}
+.modal{width:min(500px,100%);max-height:88dvh;overflow-y:auto;background:var(--paper);border:1px solid var(--line);border-radius:24px;padding:24px;box-shadow:0 25px 80px rgba(24,55,41,.3)}
+.modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.modal-head h2{font-size:19px;letter-spacing:-.03em;margin:0;color:var(--forest-deep)}
+.close{border:0;background:var(--mint);color:var(--forest-deep);width:34px;height:34px;border-radius:11px;font-size:20px;line-height:1}
+.modal-intro{font-size:13px;color:var(--muted);line-height:1.55;margin:-6px 0 18px}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:13px}
+.field{display:grid;gap:6px}.field.full{grid-column:1/-1}
+.field label{font-size:12px;font-weight:700;color:var(--forest)}
+.field input,.field select,.field textarea{width:100%;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);padding:11px 12px;font-size:14px;outline:0;transition:border-color .15s,box-shadow .15s}
+.field textarea{min-height:78px;resize:vertical}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--forest);box-shadow:0 0 0 3px rgba(36,76,59,.12)}
+.field input:invalid,.field select:invalid{box-shadow:none}
+.tool-fields-help{grid-column:1/-1;color:var(--muted);font-size:12px;line-height:1.5;margin-top:-2px}
+.modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}
+.cancel,.continue{border-radius:13px;padding:11px 18px;font-size:14px;font-weight:800}
+.cancel{border:0;background:var(--mint);color:var(--forest-deep)}
+.continue{border:0;background:var(--forest-deep);color:#fff}
+.continue:hover{background:var(--forest)}
+.auth-gate{position:fixed;inset:0;z-index:50;background:rgba(24,55,41,.62);display:none;align-items:center;justify-content:center;padding:20px}
+.auth-gate.show{display:flex}
+.auth-card{width:min(430px,100%);padding:28px;background:var(--paper);border:1px solid var(--line);border-radius:26px;box-shadow:0 24px 70px rgba(24,55,41,.35)}
+.auth-logo{width:52px;height:52px;border-radius:16px;background:var(--forest-deep);display:grid;place-items:center;padding:10px;margin-bottom:16px}
+.auth-logo img{display:block;width:100%;height:100%;object-fit:contain}
+.auth-card h2{margin:0 0 8px;font-size:23px;letter-spacing:-.04em;color:var(--forest-deep)}
+.auth-card p{margin:0 0 18px;color:var(--muted);font-size:14px;line-height:1.6}
+.auth-card label{display:block;margin:13px 0 6px;color:var(--forest);font-size:12px;font-weight:700}
+.auth-card input{width:100%;padding:12px 13px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);font-size:14px;outline:0}
+.auth-card input:focus{border-color:var(--forest);box-shadow:0 0 0 3px rgba(36,76,59,.12)}
+.auth-card button{margin-top:18px;width:100%;padding:13px;border:0;border-radius:14px;background:var(--forest-deep);color:#fff;font-weight:800;font-size:14px}
+.auth-card button:hover{background:var(--forest)}
+.auth-card button:disabled{opacity:.6;cursor:wait}
+.auth-switch{display:block;margin-top:15px;text-align:center;color:var(--forest);font-size:13px;font-weight:700;cursor:pointer;text-decoration:underline}
+.auth-error{min-height:17px;margin-top:10px;color:var(--danger);font-size:12px}
+
+/* ---------- Phones ---------- */
+@media(max-width:700px){
+  .sidebar{position:absolute;inset:0 auto 0 0;height:100dvh;width:280px;box-shadow:15px 0 45px rgba(24,55,41,.35)}
+  .sidebar.closed{margin-left:-280px;box-shadow:none}
+  .topbar{height:60px;padding:0 14px}
+  .top-link{padding:8px 12px;font-size:12px}
+  .chat-area{padding:0 14px 14px}
+  .center-stage{padding:20px 0 14px}
+  .hero{min-height:34vh;margin-bottom:20px}
+  .hero p{font-size:14px}
+  .tool-row{gap:7px;margin-bottom:14px}
+  .tool-chip{padding:9px 13px;font-size:12px}
+  .conversation{gap:16px}
+  .message{gap:9px}
+  .message-badge{width:30px;height:30px;flex-basis:30px;border-radius:10px;padding:5px}
+  .message-content{padding:13px 14px;font-size:14px}
+  .message.user .message-content{max-width:92%}
+  .md h1{font-size:19px}.md h2{font-size:17px}
+  .fields{grid-template-columns:1fr}.field.full{grid-column:auto}
+  .chat-compose{padding-bottom:max(6px,env(safe-area-inset-bottom))}
+  .prompt-hint{display:none}
+}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}}
 </style>
 <style id="mw-footer-contact-icons-and-read-more">
 .mw-footer-contact-icons{display:flex;align-items:center;gap:13px;margin-top:5px}.mw-contact-icon{width:46px;height:46px;display:inline-flex;align-items:center;justify-content:center;border:1px solid rgba(184,138,59,.42);border-radius:50%;background:rgba(255,255,255,.055);box-shadow:0 5px 14px rgba(0,0,0,.14);transition:transform .2s ease,background .2s ease,box-shadow .2s ease}.mw-contact-icon:hover{transform:translateY(-3px);background:rgba(184,138,59,.12);box-shadow:0 8px 18px rgba(0,0,0,.2)}.mw-contact-icon svg{width:21px;height:21px;fill:none;stroke:#B88A3B;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.mw-read-more{display:inline-flex!important;align-items:center;justify-content:center;gap:0!important;margin-top:16px;padding:11px 20px!important;border:0!important;border-radius:999px!important;background:#183729!important;color:#fff!important;text-decoration:none!important;font-weight:800!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;transition:background .2s ease,transform .2s ease}.mw-read-more:hover{background:#24533d!important;color:#fff!important;transform:translateY(-2px)}
@@ -137,7 +256,7 @@ html,body{height:100%;min-height:100%;overflow:hidden}
 <meta property="og:site_name" content="Mwalimu.site">
 <meta property="og:title" content="Mwalimu AI Workspace | Mwalimu.site">
 <meta property="og:description" content="Mwalimu AI — an AI teaching assistant built for Ugandan teachers.">
-<meta property="og:url" content="https://mwalimu.site/ai-workspace.html">
+<meta property="og:url" content="https://mwalimu.site/ai-workspace">
 <meta property="og:image" content="https://mwalimu.site/mwalimu-social-share.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -147,25 +266,25 @@ html,body{height:100%;min-height:100%;overflow:hidden}
 <meta name="twitter:description" content="Mwalimu AI — an AI teaching assistant built for Ugandan teachers.">
 <meta name="twitter:image" content="https://mwalimu.site/mwalimu-social-share.jpg">
 <meta name="twitter:image:alt" content="Mwalimu.site — Uganda’s teaching and learning platform">
-<link rel="canonical" href="https://mwalimu.site/ai-workspace.html"></head>
+<link rel="canonical" href="https://mwalimu.site/ai-workspace"></head>
 <body>
 <div class="app">
 <aside class="sidebar" id="sidebar">
-  <div class="side-brand"><div class="mark">M</div><div><div class="brand-name">Mwalimu AI</div><div class="brand-sub">Your teaching assistant</div></div></div>
+  <div class="side-brand"><div class="mark"><img src="/mwalimu-emblem.svg" alt=""></div><div><div class="brand-name">Mwalimu <span>AI</span></div><div class="brand-sub">Your teaching assistant</div></div></div>
   <button class="new-chat" onclick="newChat()">＋ &nbsp; New chat</button>
   <div class="side-label" id="historyLabel">Recent chats</div>
   <div class="history" id="history" aria-live="polite">
     <div class="history-empty">Your conversations will appear here.</div>
   </div>
-  <div class="side-bottom"><div class="avatar">T</div><div class="account">Teacher workspace</div></div>
+  <div class="side-bottom"><div class="avatar" id="userAvatar">T</div><div class="account" id="userAccount">Teacher workspace</div></div>
 </aside>
 <main class="main">
-  <header class="topbar"><div class="top-left"><button class="hamburger" aria-label="Open history" onclick="toggleSidebar()">☰</button><div class="top-title">Mwalimu AI</div></div><div class="top-right">Made for Ugandan teachers</div></header>
+  <header class="topbar"><div class="top-left"><button class="hamburger" aria-label="Open history" onclick="toggleSidebar()">☰</button><div class="top-title">Mwalimu <span>AI</span></div></div><a class="top-link" href="/">&larr; mwalimu.site</a></header>
   <section class="chat-area" aria-label="Mwalimu AI conversation">
     <div class="center-stage">
       <div class="hero" id="welcomeHero">
-        <div class="hero-mark">M</div>
-        <h1>What can I help you teach today?</h1>
+        <div class="hero-mark"><img src="/mwalimu-emblem.svg" alt=""></div>
+        <h1>What can I help you <span>teach</span> today?</h1>
         <p>Your teaching assistant, built with Uganda's classrooms in mind.</p>
       </div>
       <div class="conversation" id="conversation" aria-live="polite"></div>
@@ -179,7 +298,7 @@ html,body{height:100%;min-height:100%;overflow:hidden}
         </div>
         <div class="prompt-wrap">
           <textarea id="prompt" placeholder="Message Mwalimu AI..." rows="2"></textarea>
-          <div class="prompt-bottom"><span class="prompt-hint">Ask anything about teaching or learning</span><button class="send" id="sendButton" onclick="sendPrompt()" aria-label="Send message">↑</button></div>
+          <div class="prompt-bottom"><span class="prompt-hint">Ask anything about teaching or learning</span><button class="send" id="sendButton" onclick="onSendClick()" aria-label="Send message"><svg class="ico-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg><svg class="ico-stop" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.5"/></svg></button></div>
         </div>
         <div class="status-line" id="chatStatus" role="status"></div>
         <div class="footnote">Mwalimu AI can make mistakes. Review generated teaching materials before use.</div>
@@ -191,6 +310,7 @@ html,body{height:100%;min-height:100%;overflow:hidden}
 
 <div class="auth-gate" id="authGate" role="dialog" aria-modal="true" aria-labelledby="authGateTitle">
   <div class="auth-card">
+    <div class="auth-logo"><img src="/mwalimu-emblem.svg" alt=""></div>
     <h2 id="authGateTitle">Sign in to Mwalimu AI</h2>
     <p>Use your existing Mwalimu account to start a conversation. Your account is shared with the rest of mwalimu.site.</p>
     <form id="workspaceAuthForm">
@@ -215,7 +335,8 @@ html,body{height:100%;min-height:100%;overflow:hidden}
     </form>
   </div>
 </div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
+<script src="/mwalimu-ai-format.js"></script>
 <script>
 const SUPABASE_URL = "https://ilzbxafrtxfurccqdpub.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_xodjAhF80sHdlo_8TyDCEA_B2ZCA5t_";
@@ -312,11 +433,12 @@ function loadHistory(id){
   document.querySelector('.chat-area').scrollTop=document.querySelector('.chat-area').scrollHeight;
 }
 
+const SUBJECTS=['Agriculture','Arabic','Art and Design','Biology','Chemistry','Chinese','Christian Religious Education','Clothing and Textile','Economics','English Language','Entrepreneurship','Food and Nutrition','French','General Paper','General Science','Geography','German','History','ICT','Islamic Religious Education','Kiswahili','Latin','Literature in English','Mathematics','Metal Work','Music','Performing Arts','Physical Education','Physics','Principal Mathematics','Subsidiary ICT','Subsidiary Mathematics','Technical Drawing','Technology and Design','Woodwork','Integrated Science (Primary)','Social Studies (Primary)','English (Primary)','Literacy (Primary)','Religious Education (Primary)','Other'].join('|');
 const toolDefinitions={
   'Lesson plan':{
     intro:'Prepare one complete lesson. Add the specific topic and lesson details.',
     fields:[
-      ['subject','Subject','select','Biology|Chemistry|Physics|Mathematics|English|Geography|History|ICT|Other',true],
+      ['subject','Subject','select',SUBJECTS,true],
       ['classLevel','Class / level','select','Primary 1|Primary 2|Primary 3|Primary 4|Primary 5|Primary 6|Primary 7|Senior 1|Senior 2|Senior 3|Senior 4|Senior 5|Senior 6|Other',true],
       ['topic','Topic / learning area','text','',true,'e.g. Cell structure and organisation'],
       ['duration','Lesson duration','select','40 minutes|60 minutes|80 minutes|Double lesson|Other',true],
@@ -328,48 +450,43 @@ const toolDefinitions={
   'Scheme of work':{
     intro:'A scheme of work plans teaching across a full term or year. It should cover multiple topics and subtopics, not just one lesson.',
     fields:[
-      ['subject','Subject','select','Biology|Chemistry|Physics|Mathematics|English|Geography|History|ICT|Other',true],
+      ['subject','Subject','select',SUBJECTS,true],
       ['classLevel','Class / level','select','Primary 1|Primary 2|Primary 3|Primary 4|Primary 5|Primary 6|Primary 7|Senior 1|Senior 2|Senior 3|Senior 4|Senior 5|Senior 6|Other',true],
       ['period','Planning period','select','Term 1|Term 2|Term 3|Full academic year',true],
       ['year','Academic year','text','',false,'e.g. 2027'],
       ['weeks','Number of teaching weeks','number','',true,'e.g. 12'],
       ['lessons','Lessons / periods per week','number','',true,'e.g. 4'],
-      ['topics','Topics / syllabus coverage','textarea','',true,'List the syllabus topics if available; otherwise ask AI to propose a complete sequence.'],
+      ['topics','Topics / syllabus coverage','textarea','',false,'Optional. Leave blank to use the official NCDC topics for the class and term.'],
       ['resources','Available resources','textarea','',false,'Optional'],
       ['extra','Special requirements','textarea','',false,'Optional']
     ]
   },
   'Examination paper':{
-    intro:'Set the assessment scope and structure. The AI will prepare the paper and can include a separate marking guide if requested.',
+    intro:'Choose the subject and class. Mwalimu AI writes a complete paper in the current UNEB / NCDC scenario-based format for that subject, using the official topics.',
     fields:[
-      ['subject','Subject','select','Biology|Chemistry|Physics|Mathematics|English|Geography|History|ICT|Other',true],
-      ['classLevel','Class / level','select','Primary 1|Primary 2|Primary 3|Primary 4|Primary 5|Primary 6|Primary 7|Senior 1|Senior 2|Senior 3|Senior 4|Senior 5|Senior 6|Other',true],
-      ['scope','Topics to examine','textarea','',true,'List all topics to be assessed'],
-      ['paperType','Assessment type','select','Weekly test|Topical test|Mid-term examination|End-of-term examination|Mock examination|UNEB-style practice',true],
-      ['duration','Duration','text','',true,'e.g. 1 hour 30 minutes'],
-      ['marks','Total marks','number','',true,'e.g. 100'],
-      ['difficulty','Difficulty / level','select','Mixed ability|Basic|Standard|Challenging',true],
-      ['extra','Special instructions','textarea','',false,'Optional']
+      ['subject','Subject','select',SUBJECTS,true],
+      ['classLevel','Class','select','Senior 1|Senior 2|Senior 3|Senior 4|Senior 5|Senior 6|Primary 1|Primary 2|Primary 3|Primary 4|Primary 5|Primary 6|Primary 7',true],
+      ['paperType','Examination','select','End of term examination|Mid-term examination|Beginning of term test|End of year examination|Mock examination (UCE / UACE format)',true]
     ]
   },
   'Marking guide':{
     intro:'Provide the questions or upload/paste the assessment content so the marking guide matches the actual paper.',
     fields:[
-      ['subject','Subject','select','Biology|Chemistry|Physics|Mathematics|English|Geography|History|ICT|Other',true],
+      ['subject','Subject','select',SUBJECTS,true],
       ['classLevel','Class / level','select','Primary 1|Primary 2|Primary 3|Primary 4|Primary 5|Primary 6|Primary 7|Senior 1|Senior 2|Senior 3|Senior 4|Senior 5|Senior 6|Other',true],
       ['paper','Question paper / questions','textarea','',true,'Paste the questions here'],
       ['marks','Total marks','number','',false,'Optional'],
-      ['style','Marking detail','select','Answers only|Detailed marking points|Analytical rubric with mark allocation',true],
+      ['style','Marking detail','select','NCDC scoring guide (possible responses and rubric)|Detailed marking points|Answers only',true],
       ['extra','Additional instructions','textarea','',false,'Optional']
     ]
   },
   'Teaching notes':{
     intro:'Prepare structured teaching notes for one topic or learning area.',
     fields:[
-      ['subject','Subject','select','Biology|Chemistry|Physics|Mathematics|English|Geography|History|ICT|Other',true],
+      ['subject','Subject','select',SUBJECTS,true],
       ['classLevel','Class / level','select','Primary 1|Primary 2|Primary 3|Primary 4|Primary 5|Primary 6|Primary 7|Senior 1|Senior 2|Senior 3|Senior 4|Senior 5|Senior 6|Other',true],
       ['topic','Topic / learning area','text','',true,'Enter a topic'],
-      ['depth','Depth','select','Brief revision notes|Detailed classroom notes|Comprehensive notes with examples and activities',true],
+      ['depth','Type of notes','select','Brief notes|Detailed notes|Detailed notes with assessment',true],
       ['extra','Additional instructions','textarea','',false,'Optional']
     ]
   }
@@ -410,13 +527,14 @@ document.getElementById('detailsForm').addEventListener('submit',e=>{
   if(currentTool==='Lesson plan'){
     prompt=`Prepare one complete, classroom-ready lesson plan for ${subject}, ${level}, on the topic "${data.topic}". Lesson duration: ${data.duration}. Date/week: ${data.date||'Not specified'}. Learning outcomes/objectives: ${data.objectives||'Formulate appropriate measurable learning outcomes'}. Additional instructions: ${data.extra||'None'}. Align it with the relevant Ugandan curriculum and include the lesson phases, teacher and learner activities, instructional materials, assessment, and reflection.`;
   }else if(currentTool==='Scheme of work'){
-    prompt=`Prepare a comprehensive scheme of work for ${subject}, ${level}, covering ${data.period}${data.year?' in '+data.year:''}. This is a term/year plan covering multiple topics and subtopics across ${data.weeks} teaching weeks, with ${data.lessons} lessons/periods per week. Syllabus topics or coverage guidance: ${data.topics}. Available resources: ${data.resources||'Suggest appropriate locally available resources'}. Special requirements: ${data.extra||'None'}. Organise it week by week in a clear table with week, topic, subtopics/content, learning outcomes, teaching and learning activities, instructional materials, references and assessment. Distribute the topics realistically across the entire selected period; do not make this a single-topic lesson plan. Align it with the relevant Ugandan curriculum.`;
+    prompt=`Prepare a comprehensive scheme of work for ${subject}, ${level}, covering ${data.period}${data.year?' in '+data.year:''}. This is a term/year plan covering multiple topics and subtopics across ${data.weeks} teaching weeks, with ${data.lessons} lessons/periods per week. Syllabus topics or coverage guidance: ${(data.topics||'').trim()||'use the official NCDC topics for this class and term'}. Available resources: ${data.resources||'Suggest appropriate locally available resources'}. Special requirements: ${data.extra||'None'}. Organise it week by week in a clear table with week, topic, subtopics/content, learning outcomes, teaching and learning activities, instructional materials, references and assessment. Distribute the topics realistically across the entire selected period; do not make this a single-topic lesson plan. Align it with the relevant Ugandan curriculum.`;
   }else if(currentTool==='Examination paper'){
-    prompt=`Set a ${data.paperType} for ${subject}, ${level}. Topics to assess: ${data.scope}. Duration: ${data.duration}. Total marks: ${data.marks}. Difficulty: ${data.difficulty}. Additional instructions: ${data.extra||'None'}. Prepare clear instructions, a balanced range of appropriate questions, mark allocations and curriculum alignment for Uganda. Do not provide the marking guide unless requested separately.`;
+    prompt=`Generate a ${data.paperType.toLowerCase()} for ${subject}, ${level}.`;
   }else if(currentTool==='Marking guide'){
-    prompt=`Prepare a ${data.style.toLowerCase()} marking guide for ${subject}, ${level}, using these exact questions: ${data.paper}. Total marks: ${data.marks||'Use the marks shown in the questions'}. Additional instructions: ${data.extra||'None'}. Provide accurate expected answers, mark allocation and acceptable alternatives.`;
+    prompt=`Prepare a marking guide (${data.style}) for ${subject}, ${level}, using these exact questions: ${data.paper}. Total marks: ${data.marks||'Use the marks shown in the questions'}. Additional instructions: ${data.extra||'None'}. Provide accurate expected answers, mark allocation and acceptable alternatives.`;
   }else{
-    prompt=`Prepare ${data.depth.toLowerCase()} for ${subject}, ${level}, on "${data.topic}". Additional instructions: ${data.extra||'None'}. Align with the relevant Ugandan curriculum and organise the notes with clear headings, explanations, examples, learner activities and a short assessment.`;
+    const depthText={'Brief notes':'brief revision notes','Detailed notes':'detailed classroom notes','Detailed notes with assessment':'detailed notes with assessment'}[data.depth]||data.depth.toLowerCase();
+    prompt=`Prepare ${depthText} for ${subject}, ${level}, on "${data.topic}".${data.extra?` Additional instructions: ${data.extra}.`:''} Follow the official NCDC syllabus for this class.`;
   }
   promptBox.value=prompt;
   promptBox.style.height='auto';
@@ -424,25 +542,136 @@ document.getElementById('detailsForm').addEventListener('submit',e=>{
   closeModal();
   promptBox.focus();
 });
-function addMessage(role, text, pending=false){
-  const row=document.createElement('div');
-  row.className='message '+role+(pending?' pending':'');
+const EMBLEM = '/mwalimu-emblem.svg';
+const chatArea = document.querySelector('.chat-area');
+let stickToBottom = true, currentController = null, currentTyper = null;
+chatArea.addEventListener('scroll', () => {
+  stickToBottom = chatArea.scrollHeight - chatArea.scrollTop - chatArea.clientHeight < 90;
+});
+function scrollDown(force){
+  if(force) stickToBottom = true;
+  if(stickToBottom) chatArea.scrollTop = chatArea.scrollHeight;
+}
+function makeBadge(){
   const badge=document.createElement('div');
   badge.className='message-badge';
-  badge.textContent=role==='user'?'You':'M';
+  const img=document.createElement('img');
+  img.src=EMBLEM; img.alt='';
+  badge.appendChild(img);
+  return badge;
+}
+function thinkingNode(){
+  const wrap=document.createElement('span');
+  wrap.className='thinking';
+  const dots=document.createElement('span');
+  dots.className='dots';
+  for(let i=0;i<3;i++)dots.appendChild(document.createElement('i'));
+  wrap.append(dots,document.createTextNode('Mwalimu AI is preparing your answer…'));
+  return wrap;
+}
+async function copyMessage(bubble, raw, button){
+  const done=label=>{button.textContent=label;setTimeout(()=>{button.textContent='Copy';},1800);};
+  try{
+    if(window.ClipboardItem&&navigator.clipboard&&navigator.clipboard.write){
+      // Copies formatted content (headings and tables) so it pastes neatly into Word, plus plain text.
+      await navigator.clipboard.write([new ClipboardItem({
+        'text/html':new Blob([bubble.innerHTML],{type:'text/html'}),
+        'text/plain':new Blob([raw],{type:'text/plain'})
+      })]);
+    }else{
+      await navigator.clipboard.writeText(raw);
+    }
+    done('Copied ✓');
+  }catch(_){
+    try{await navigator.clipboard.writeText(raw);done('Copied ✓');}
+    catch(__){done('Copy failed');}
+  }
+}
+function addActions(body, bubble, raw){
+  if(body.querySelector('.message-actions'))return;
+  const bar=document.createElement('div');
+  bar.className='message-actions';
+  const copy=document.createElement('button');
+  copy.type='button'; copy.className='msg-btn'; copy.textContent='Copy';
+  copy.addEventListener('click',()=>copyMessage(bubble,raw,copy));
+  bar.appendChild(copy);
+  body.appendChild(bar);
+}
+function addMessage(role, text, opts={}){
+  const row=document.createElement('div');
+  row.className='message '+role;
   const bubble=document.createElement('div');
-  bubble.className='message-content';
-  bubble.textContent=text;
-  if(role==='user'){row.append(bubble,badge)}else{row.append(badge,bubble)}
+  bubble.className='message-content'+(role==='assistant'?' md':'');
+  let body=null;
+  if(role==='user'){
+    bubble.textContent=text;
+    row.appendChild(bubble);
+  }else{
+    body=document.createElement('div');
+    body.className='message-body';
+    body.appendChild(bubble);
+    row.append(makeBadge(),body);
+    if(opts.thinking){bubble.appendChild(thinkingNode());}
+    else{
+      bubble.replaceChildren(MwalimuFormat.renderMarkdown(text));
+      addActions(body,bubble,text);
+    }
+  }
   conversation.appendChild(row);
-  const area=document.querySelector('.chat-area');
-  area.scrollTop=area.scrollHeight;
-  return bubble;
+  scrollDown(true);
+  return {row,bubble,body};
+}
+function showError(ai, message, retry){
+  ai.row.classList.add('error');
+  ai.bubble.classList.remove('md');
+  ai.bubble.replaceChildren(document.createTextNode(message));
+  if(retry){
+    const bar=document.createElement('div');
+    bar.className='message-actions';
+    const btn=document.createElement('button');
+    btn.type='button'; btn.className='msg-btn'; btn.textContent='Try again';
+    btn.addEventListener('click',retry);
+    bar.appendChild(btn);
+    ai.body.appendChild(bar);
+  }
+  scrollDown(true);
 }
 
 function setStatus(message, isError=false){
   chatStatus.textContent=message;
   chatStatus.className='status-line'+(isError?' error':'');
+}
+function setSending(on){
+  isSending=on;
+  sendButton.classList.toggle('stop',on);
+  sendButton.setAttribute('aria-label',on?'Stop generating':'Send message');
+}
+function onSendClick(){
+  if(isSending){stopGeneration();}else{sendPrompt();}
+}
+function stopGeneration(){
+  if(currentController)currentController.abort();
+}
+
+// Reads the server-sent events stream and passes each piece of text to the typing effect.
+async function readEventStream(resp, onText, onEvent){
+  const handle=block=>{
+    const line=block.split('\n').find(l=>l.startsWith('data:'));
+    if(!line)return;
+    let ev;try{ev=JSON.parse(line.slice(5).trim());}catch(_){return;}
+    if(ev.t)onText(ev.t);else onEvent(ev);
+  };
+  if(!resp.body||!resp.body.getReader){(await resp.text()).split('\n\n').forEach(handle);return;}
+  const reader=resp.body.getReader(),dec=new TextDecoder();
+  let buf='';
+  for(;;){
+    const {value,done}=await reader.read();
+    if(done)break;
+    buf+=dec.decode(value,{stream:true});
+    let i;
+    while((i=buf.indexOf('\n\n'))>=0){handle(buf.slice(0,i));buf=buf.slice(i+2);}
+  }
+  if(buf.trim())handle(buf);
 }
 
 async function sendPrompt(){
@@ -458,48 +687,82 @@ async function sendPrompt(){
   }
 
   if(!activeChatId)activeChatId=(crypto.randomUUID?crypto.randomUUID():String(Date.now()));
-  isSending=true;
-  sendButton.disabled=true;
+  setSending(true);
   promptBox.value='';
   promptBox.style.height='auto';
   welcomeHero.hidden=true;
   conversationHistory.push({role:'user',content:q});
-  addMessage('user',q);
+  const userMsg=addMessage('user',q);
   persistActiveChat();
-  const pendingBubble=addMessage('assistant','Mwalimu AI is thinking…',true);
-  setStatus('Connecting to Mwalimu AI…');
+  const ai=addMessage('assistant','',{thinking:true});
+  setStatus('');
+
+  const controller=new AbortController();
+  const typer=MwalimuFormat.createTyper(ai.bubble,{onDraw:()=>scrollDown(false)});
+  currentController=controller;currentTyper=typer;
+  let streamError='';
+  const dropIfEmpty=()=>{ // a chat whose only message failed should not stay in the history list
+    if(!conversationHistory.length&&activeChatId){chatStore=chatStore.filter(c=>c.id!==activeChatId);saveStoredChats();activeChatId=null;renderHistory();}
+  };
+  const undo=()=>{ // removes this exchange so the question can be asked again
+    ai.row.remove();userMsg.row.remove();
+    if(conversationHistory.length&&conversationHistory[conversationHistory.length-1].role==='user')conversationHistory.pop();
+    dropIfEmpty();
+  };
+  const finishWith=(text,note,isError)=>{
+    conversationHistory.push({role:'assistant',content:text});
+    persistActiveChat();
+    addActions(ai.body,ai.bubble,text);
+    if(note)setStatus(note,isError);
+  };
 
   try{
-    const {data,error}=await supabaseClient.functions.invoke('mwalimu-ai',{
-      body:{task:'chat',message:q,messages:conversationHistory.slice(0,-1).slice(-12)}
+    const resp=await fetch(SUPABASE_URL+'/functions/v1/mwalimu-ai',{
+      method:'POST',
+      signal:controller.signal,
+      headers:{
+        'Content-Type':'application/json',
+        'apikey':SUPABASE_PUBLISHABLE_KEY,
+        'Authorization':'Bearer '+sessionData.session.access_token
+      },
+      body:JSON.stringify({task:'chat',message:q,messages:conversationHistory.slice(0,-1).slice(-12),stream:true})
     });
-    if(error){
-      let detail=error.message||'The AI request failed.';
-      try{
-        const payload=error.context&&await error.context.json();
-        if(payload?.error)detail=payload.error+(payload.details?.length?': '+payload.details.join('; '):'');
-      }catch(_){}
-      throw new Error(detail);
+    const ctype=resp.headers.get('content-type')||'';
+    if(!resp.ok||!ctype.includes('text/event-stream')){
+      let payload=null;try{payload=await resp.json();}catch(_){}
+      if(!resp.ok){
+        const err=new Error((payload&&(payload.error||payload.message))||('The request failed ('+resp.status+').'));
+        err.code=payload&&payload.code;
+        throw err;
+      }
+      const answer=payload&&(payload.text||payload.response);
+      if(!payload||!payload.ok||!answer)throw new Error((payload&&payload.error)||'Mwalimu AI returned an empty response.');
+      typer.push(answer);
+    }else{
+      await readEventStream(resp,t=>typer.push(t),ev=>{if(ev.error)streamError=ev.error;});
     }
-    const answer=data?.text||data?.response;
-    if(!data?.ok||!answer)throw new Error(data?.error||'Mwalimu AI returned an empty response.');
-    pendingBubble.textContent=answer;
-    pendingBubble.parentElement.classList.remove('pending');
-    conversationHistory.push({role:'assistant',content:answer});
-    persistActiveChat();
-    setStatus(data.provider==='gemini'?'Answered by Mwalimu AI · Gemini':'Answered by Mwalimu AI');
+    const answer=await typer.end();
+    if(!answer.trim())throw new Error(streamError||'Mwalimu AI returned an empty response.');
+    finishWith(answer,streamError?'The answer was cut short. You can ask Mwalimu AI to continue.':'',!!streamError);
   }catch(error){
-    pendingBubble.textContent='I could not complete that request. '+(error.message||'Please try again.');
-    pendingBubble.parentElement.classList.remove('pending');
-    conversationHistory.push({role:'assistant',content:pendingBubble.textContent});
-    persistActiveChat();
-    setStatus(error.message||'Something went wrong. Please try again.',true);
+    if(controller.signal.aborted||error.name==='AbortError'){
+      const partial=typer.stop();
+      if(partial.trim())finishWith(partial,'Stopped.',false);
+      else{undo();promptBox.value=q;setStatus('Stopped.');}
+    }else if(typer.hasText()){
+      finishWith(typer.stop(),'The connection was interrupted, so this answer may be incomplete.',true);
+    }else{
+      typer.stop();
+      if(conversationHistory.length&&conversationHistory[conversationHistory.length-1].role==='user')conversationHistory.pop();
+      dropIfEmpty();
+      const retry=error.code==='daily_limit_reached'?null:()=>{undo();promptBox.value=q;sendPrompt();};
+      showError(ai,error.message||'Something went wrong. Please try again.',retry);
+    }
   }finally{
-    isSending=false;
-    sendButton.disabled=false;
-    promptBox.focus();
-    const area=document.querySelector('.chat-area');
-    area.scrollTop=area.scrollHeight;
+    setSending(false);
+    currentController=null;currentTyper=null;
+    if(innerWidth>700)promptBox.focus();
+    scrollDown(false);
   }
 }
 
@@ -552,15 +815,23 @@ document.getElementById('workspaceAuthForm').addEventListener('submit',async e=>
   }
 });
 
+function updateAccount(user){
+  const email=(user&&user.email)||'';
+  document.getElementById('userAvatar').textContent=(email.charAt(0)||'T');
+  document.getElementById('userAccount').textContent=email||'Teacher workspace';
+}
+chatArea.addEventListener('click',()=>{if(innerWidth<=700&&!sidebar.classList.contains('closed'))sidebar.classList.add('closed');});
 supabaseClient.auth.getSession().then(({data,error})=>{
   if(error){setStatus(error.message,true);return;}
   if(!data.session){authGate.classList.add('show');return;}
   currentUserId=data.session.user.id;
+  updateAccount(data.session.user);
   loadStoredChats();
 });
 supabaseClient.auth.onAuthStateChange((_event,session)=>{
   if(session){
     authGate.classList.remove('show');
+    updateAccount(session.user);
     if(currentUserId!==session.user.id){
       currentUserId=session.user.id;
       activeChatId=null;
@@ -571,6 +842,7 @@ supabaseClient.auth.onAuthStateChange((_event,session)=>{
     }
   }else{
     currentUserId=null;
+    updateAccount(null);
     activeChatId=null;
     conversationHistory=[];
     conversation.replaceChildren();
