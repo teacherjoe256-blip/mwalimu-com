@@ -433,11 +433,12 @@ function loadHistory(id){
   document.querySelector('.chat-area').scrollTop=document.querySelector('.chat-area').scrollHeight;
 }
 
+const SUBJECTS=['Agriculture','Arabic','Art and Design','Biology','Chemistry','Chinese','Christian Religious Education','Clothing and Textile','Economics','English Language','Entrepreneurship','Food and Nutrition','French','General Paper','General Science','Geography','German','History','ICT','Islamic Religious Education','Kiswahili','Latin','Literature in English','Mathematics','Metal Work','Music','Performing Arts','Physical Education','Physics','Principal Mathematics','Subsidiary ICT','Subsidiary Mathematics','Technical Drawing','Technology and Design','Woodwork','Integrated Science (Primary)','Social Studies (Primary)','English (Primary)','Literacy (Primary)','Religious Education (Primary)','Other'].join('|');
 const toolDefinitions={
   'Lesson plan':{
     intro:'Prepare one complete lesson. Add the specific topic and lesson details.',
     fields:[
-      ['subject','Subject','select','Biology|Chemistry|Physics|Mathematics|English|Geography|History|ICT|Other',true],
+      ['subject','Subject','select',SUBJECTS,true],
       ['classLevel','Class / level','select','Primary 1|Primary 2|Primary 3|Primary 4|Primary 5|Primary 6|Primary 7|Senior 1|Senior 2|Senior 3|Senior 4|Senior 5|Senior 6|Other',true],
       ['topic','Topic / learning area','text','',true,'e.g. Cell structure and organisation'],
       ['duration','Lesson duration','select','40 minutes|60 minutes|80 minutes|Double lesson|Other',true],
@@ -449,34 +450,34 @@ const toolDefinitions={
   'Scheme of work':{
     intro:'A scheme of work plans teaching across a full term or year. It should cover multiple topics and subtopics, not just one lesson.',
     fields:[
-      ['subject','Subject','select','Biology|Chemistry|Physics|Mathematics|English|Geography|History|ICT|Other',true],
+      ['subject','Subject','select',SUBJECTS,true],
       ['classLevel','Class / level','select','Primary 1|Primary 2|Primary 3|Primary 4|Primary 5|Primary 6|Primary 7|Senior 1|Senior 2|Senior 3|Senior 4|Senior 5|Senior 6|Other',true],
       ['period','Planning period','select','Term 1|Term 2|Term 3|Full academic year',true],
       ['year','Academic year','text','',false,'e.g. 2027'],
       ['weeks','Number of teaching weeks','number','',true,'e.g. 12'],
       ['lessons','Lessons / periods per week','number','',true,'e.g. 4'],
-      ['topics','Topics / syllabus coverage','textarea','',true,'List the syllabus topics if available; otherwise ask AI to propose a complete sequence.'],
+      ['topics','Topics / syllabus coverage','textarea','',false,'Optional. Leave blank to use the official NCDC topics for the class and term.'],
       ['resources','Available resources','textarea','',false,'Optional'],
       ['extra','Special requirements','textarea','',false,'Optional']
     ]
   },
   'Examination paper':{
-    intro:'Set the assessment scope and structure. The AI will prepare the paper and can include a separate marking guide if requested.',
+    intro:'Mwalimu AI sets the paper in the current UNEB / NCDC competency-based format: scenario-based items with support material and tasks, following the official paper structure for the subject. Topics are optional.',
     fields:[
-      ['subject','Subject','select','Biology|Chemistry|Physics|Mathematics|English|Geography|History|ICT|Other',true],
-      ['classLevel','Class / level','select','Primary 1|Primary 2|Primary 3|Primary 4|Primary 5|Primary 6|Primary 7|Senior 1|Senior 2|Senior 3|Senior 4|Senior 5|Senior 6|Other',true],
-      ['scope','Topics to examine','textarea','',true,'List all topics to be assessed'],
-      ['paperType','Assessment type','select','Weekly test|Topical test|Mid-term examination|End-of-term examination|Mock examination|UNEB-style practice',true],
-      ['duration','Duration','text','',true,'e.g. 1 hour 30 minutes'],
-      ['marks','Total marks','number','',true,'e.g. 100'],
-      ['difficulty','Difficulty / level','select','Mixed ability|Basic|Standard|Challenging',true],
+      ['subject','Subject','select',SUBJECTS,true],
+      ['classLevel','Class / level','select','Senior 1|Senior 2|Senior 3|Senior 4|Senior 5|Senior 6|Primary 1|Primary 2|Primary 3|Primary 4|Primary 5|Primary 6|Primary 7',true],
+      ['paperType','Assessment type','select','End of term examination|Mid-term examination|Beginning of term test|End of year examination|Topical test|Mock examination (UCE / UACE format)',true],
+      ['term','Term','select','Term 1|Term 2|Term 3',true],
+      ['paper','Paper','select','Paper 1 (theory)|Paper 2|Paper 3|Practical paper',true],
+      ['scope','Topics covered','textarea','',false,'Optional. Leave blank to use the official NCDC topics up to the selected term.'],
+      ['duration','Duration','text','',false,'Optional. The official time is used if blank.'],
       ['extra','Special instructions','textarea','',false,'Optional']
     ]
   },
   'Marking guide':{
     intro:'Provide the questions or upload/paste the assessment content so the marking guide matches the actual paper.',
     fields:[
-      ['subject','Subject','select','Biology|Chemistry|Physics|Mathematics|English|Geography|History|ICT|Other',true],
+      ['subject','Subject','select',SUBJECTS,true],
       ['classLevel','Class / level','select','Primary 1|Primary 2|Primary 3|Primary 4|Primary 5|Primary 6|Primary 7|Senior 1|Senior 2|Senior 3|Senior 4|Senior 5|Senior 6|Other',true],
       ['paper','Question paper / questions','textarea','',true,'Paste the questions here'],
       ['marks','Total marks','number','',false,'Optional'],
@@ -487,7 +488,7 @@ const toolDefinitions={
   'Teaching notes':{
     intro:'Prepare structured teaching notes for one topic or learning area.',
     fields:[
-      ['subject','Subject','select','Biology|Chemistry|Physics|Mathematics|English|Geography|History|ICT|Other',true],
+      ['subject','Subject','select',SUBJECTS,true],
       ['classLevel','Class / level','select','Primary 1|Primary 2|Primary 3|Primary 4|Primary 5|Primary 6|Primary 7|Senior 1|Senior 2|Senior 3|Senior 4|Senior 5|Senior 6|Other',true],
       ['topic','Topic / learning area','text','',true,'Enter a topic'],
       ['depth','Type of notes','select','Brief notes|Detailed notes|Detailed notes with assessment',true],
@@ -531,9 +532,10 @@ document.getElementById('detailsForm').addEventListener('submit',e=>{
   if(currentTool==='Lesson plan'){
     prompt=`Prepare one complete, classroom-ready lesson plan for ${subject}, ${level}, on the topic "${data.topic}". Lesson duration: ${data.duration}. Date/week: ${data.date||'Not specified'}. Learning outcomes/objectives: ${data.objectives||'Formulate appropriate measurable learning outcomes'}. Additional instructions: ${data.extra||'None'}. Align it with the relevant Ugandan curriculum and include the lesson phases, teacher and learner activities, instructional materials, assessment, and reflection.`;
   }else if(currentTool==='Scheme of work'){
-    prompt=`Prepare a comprehensive scheme of work for ${subject}, ${level}, covering ${data.period}${data.year?' in '+data.year:''}. This is a term/year plan covering multiple topics and subtopics across ${data.weeks} teaching weeks, with ${data.lessons} lessons/periods per week. Syllabus topics or coverage guidance: ${data.topics}. Available resources: ${data.resources||'Suggest appropriate locally available resources'}. Special requirements: ${data.extra||'None'}. Organise it week by week in a clear table with week, topic, subtopics/content, learning outcomes, teaching and learning activities, instructional materials, references and assessment. Distribute the topics realistically across the entire selected period; do not make this a single-topic lesson plan. Align it with the relevant Ugandan curriculum.`;
+    prompt=`Prepare a comprehensive scheme of work for ${subject}, ${level}, covering ${data.period}${data.year?' in '+data.year:''}. This is a term/year plan covering multiple topics and subtopics across ${data.weeks} teaching weeks, with ${data.lessons} lessons/periods per week. Syllabus topics or coverage guidance: ${(data.topics||'').trim()||'use the official NCDC topics for this class and term'}. Available resources: ${data.resources||'Suggest appropriate locally available resources'}. Special requirements: ${data.extra||'None'}. Organise it week by week in a clear table with week, topic, subtopics/content, learning outcomes, teaching and learning activities, instructional materials, references and assessment. Distribute the topics realistically across the entire selected period; do not make this a single-topic lesson plan. Align it with the relevant Ugandan curriculum.`;
   }else if(currentTool==='Examination paper'){
-    prompt=`Set a ${data.paperType} for ${subject}, ${level}. Topics to assess: ${data.scope}. Duration: ${data.duration}. Total marks: ${data.marks}. Difficulty: ${data.difficulty}. Additional instructions: ${data.extra||'None'}. Prepare clear instructions and items aligned to the Ugandan curriculum; for Senior 1 to Senior 6 use the NCDC competency-based format (scenario-based items with a context, support material and tasks, and scores), not recall questions. Do not provide the marking guide unless requested separately.`;
+    const scope=(data.scope||'').trim();
+    prompt=`Set this assessment: ${data.paperType} for ${subject}, ${level}, ${data.term}, ${data.paper}. Topics covered: ${scope||'not specified, so use the official NCDC topics up to and including this term'}. Duration: ${(data.duration||'').trim()||'the official duration'}.${data.extra?` Special instructions: ${data.extra}.`:''} Follow the current UNEB/NCDC scenario-based format for this level.`;
   }else if(currentTool==='Marking guide'){
     prompt=`Prepare a marking guide (${data.style}) for ${subject}, ${level}, using these exact questions: ${data.paper}. Total marks: ${data.marks||'Use the marks shown in the questions'}. Additional instructions: ${data.extra||'None'}. Provide accurate expected answers, mark allocation and acceptable alternatives.`;
   }else{
