@@ -1,0 +1,12 @@
+# Files in the repository that must not be published as part of the website
+.git
+.assetsignore
+wrangler.jsonc
+worker
+functions
+_routes.json
+node_modules
+*.py
+README*.txt
+*-NOTES.txt
+FINAL-PRELAUNCH-CHANGES.txt
