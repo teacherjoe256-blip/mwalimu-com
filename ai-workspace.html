@@ -462,16 +462,11 @@ const toolDefinitions={
     ]
   },
   'Examination paper':{
-    intro:'Mwalimu AI sets the paper in the current UNEB / NCDC competency-based format: scenario-based items with support material and tasks, following the official paper structure for the subject. Topics are optional.',
+    intro:'Choose the subject and class. Mwalimu AI writes a complete paper in the current UNEB / NCDC scenario-based format for that subject, using the official topics.',
     fields:[
       ['subject','Subject','select',SUBJECTS,true],
-      ['classLevel','Class / level','select','Senior 1|Senior 2|Senior 3|Senior 4|Senior 5|Senior 6|Primary 1|Primary 2|Primary 3|Primary 4|Primary 5|Primary 6|Primary 7',true],
-      ['paperType','Assessment type','select','End of term examination|Mid-term examination|Beginning of term test|End of year examination|Topical test|Mock examination (UCE / UACE format)',true],
-      ['term','Term','select','Term 1|Term 2|Term 3',true],
-      ['paper','Paper','select','Paper 1 (theory)|Paper 2|Paper 3|Practical paper',true],
-      ['scope','Topics covered','textarea','',false,'Optional. Leave blank to use the official NCDC topics up to the selected term.'],
-      ['duration','Duration','text','',false,'Optional. The official time is used if blank.'],
-      ['extra','Special instructions','textarea','',false,'Optional']
+      ['classLevel','Class','select','Senior 1|Senior 2|Senior 3|Senior 4|Senior 5|Senior 6|Primary 1|Primary 2|Primary 3|Primary 4|Primary 5|Primary 6|Primary 7',true],
+      ['paperType','Examination','select','End of term examination|Mid-term examination|Beginning of term test|End of year examination|Mock examination (UCE / UACE format)',true]
     ]
   },
   'Marking guide':{
@@ -534,8 +529,7 @@ document.getElementById('detailsForm').addEventListener('submit',e=>{
   }else if(currentTool==='Scheme of work'){
     prompt=`Prepare a comprehensive scheme of work for ${subject}, ${level}, covering ${data.period}${data.year?' in '+data.year:''}. This is a term/year plan covering multiple topics and subtopics across ${data.weeks} teaching weeks, with ${data.lessons} lessons/periods per week. Syllabus topics or coverage guidance: ${(data.topics||'').trim()||'use the official NCDC topics for this class and term'}. Available resources: ${data.resources||'Suggest appropriate locally available resources'}. Special requirements: ${data.extra||'None'}. Organise it week by week in a clear table with week, topic, subtopics/content, learning outcomes, teaching and learning activities, instructional materials, references and assessment. Distribute the topics realistically across the entire selected period; do not make this a single-topic lesson plan. Align it with the relevant Ugandan curriculum.`;
   }else if(currentTool==='Examination paper'){
-    const scope=(data.scope||'').trim();
-    prompt=`Set this assessment: ${data.paperType} for ${subject}, ${level}, ${data.term}, ${data.paper}. Topics covered: ${scope||'not specified, so use the official NCDC topics up to and including this term'}. Duration: ${(data.duration||'').trim()||'the official duration'}.${data.extra?` Special instructions: ${data.extra}.`:''} Follow the current UNEB/NCDC scenario-based format for this level.`;
+    prompt=`Generate a ${data.paperType.toLowerCase()} for ${subject}, ${level}.`;
   }else if(currentTool==='Marking guide'){
     prompt=`Prepare a marking guide (${data.style}) for ${subject}, ${level}, using these exact questions: ${data.paper}. Total marks: ${data.marks||'Use the marks shown in the questions'}. Additional instructions: ${data.extra||'None'}. Provide accurate expected answers, mark allocation and acceptable alternatives.`;
   }else{
