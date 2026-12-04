@@ -693,10 +693,6 @@
 <span class="brand-mark" aria-hidden="true"><img src="/mwalimu-emblem.svg" alt=""></span><span class="brand-name">mwalimu<span>.site</span></span></span>
 </a>
 <div class="header-actions">
-<label aria-label="Search Mwalimu.site" class="search">
-<svg fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg>
-<input id="siteSearch" placeholder="Search resources, jobs, courses..." type="search"/>
-</label>
 <button aria-label="Open menu" class="menu-button" id="openMenu">
 <svg fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"></path></svg>
 <span>Menu</span>
@@ -1030,7 +1026,7 @@
     });
 
     const search = document.getElementById('siteSearch');
-    search.addEventListener('input', () => {
+    search?.addEventListener('input', () => {
       const term = search.value.trim().toLowerCase();
       document.querySelectorAll('.searchable').forEach(item => {
         item.style.opacity = !term || item.innerText.toLowerCase().includes(term) ? '1' : '.28';

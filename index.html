@@ -1077,7 +1077,7 @@
     });
 
     const search = document.getElementById('siteSearch');
-    search.addEventListener('input', () => {
+    search?.addEventListener('input', () => {
       const term = search.value.trim().toLowerCase();
       document.querySelectorAll('.searchable').forEach(item => {
         item.style.opacity = !term || item.innerText.toLowerCase().includes(term) ? '1' : '.28';

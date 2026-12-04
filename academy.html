@@ -453,7 +453,7 @@
     const cards=[...document.querySelectorAll('.course-card')];
     const empty=document.getElementById('courseEmpty');
     function filterCourses(){const q=search.value.trim().toLowerCase();const dept=filter.value;let shown=0;cards.forEach(card=>{const matchText=(card.dataset.search+' '+card.innerText).toLowerCase().includes(q);const matchDept=dept==='all'||card.dataset.dept===dept;const visible=matchText&&matchDept;card.style.display=visible?'':'none';if(visible)shown++;});empty.style.display=shown?'none':'block';}
-    search.addEventListener('input',filterCourses);filter.addEventListener('change',filterCourses);
+    search?.addEventListener('input',filterCourses);filter.addEventListener('change',filterCourses);
   </script>
 <script src="/mwalimu-motion.js" defer></script>
 </body>
