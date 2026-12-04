@@ -242,6 +242,7 @@ ${body}
 </footer>
 <script>(()=>{const b=document.getElementById('menuToggle'),n=document.getElementById('siteNav');b&&b.addEventListener('click',()=>{const o=n.classList.toggle('open');b.setAttribute('aria-expanded',String(o));});})();</script>
 <script src="/mwalimu-analytics.js" defer></script>
+<script src="/mwalimu-motion.js" defer></script>
 </body>
 </html>`;
 }
