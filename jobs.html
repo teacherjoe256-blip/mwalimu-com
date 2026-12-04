@@ -269,6 +269,7 @@
 <div class="mw-footer-bottom"><span>© mwalimu.site 2026</span><span>Built for the people who teach.</span></div>
 </footer>
 
+  <script src="/mwalimu-slug.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
   <script>
     const SUPABASE_URL = "https://ilzbxafrtxfurccqdpub.supabase.co";
@@ -305,9 +306,10 @@
       const detailsId = "job-details-" + job.id;
       const qualification = job.qualifications || "Review the original vacancy notice for the full qualifications and requirements.";
       const hasSeparateApply = applicationUrl && sourceUrl && applicationUrl !== sourceUrl;
+      const pageUrl = window.mwItemUrl ? window.mwItemUrl("jobs", job.title, job.id) : "";
       return `<article class="job-card compact-job">
         <div class="job-top"><span class="job-tag">${esc(job.school_level)} teaching</span><span class="job-posted">${esc(posted)}</span></div>
-        <h3>${esc(job.title)}</h3>
+        <h3>${pageUrl?`<a href="${esc(pageUrl)}">${esc(job.title)}</a>`:esc(job.title)}</h3>
         <p class="employer">${esc(job.employer || "Employer not stated")}</p>
         <div class="job-meta"><span>${esc(job.school_level)}</span><span>${esc(job.employment_type || "Employment type not stated")}</span>${job.location?`<span>⌖ ${esc(job.location)}</span>`:""}</div>
         <button class="job-expand" type="button" aria-expanded="false" aria-controls="${detailsId}" data-expand-job="${detailsId}">View details & apply <span>＋</span></button>
@@ -318,7 +320,7 @@
           <div class="detail-row"><strong>Deadline</strong><span>${esc(deadline)}</span></div>
           <div class="detail-row"><strong>Source</strong><span>${esc(job.source_name || "Original vacancy notice")}</span></div>
           <div class="detail-row"><strong>Verification</strong><span>${esc(lastChecked)}</span></div>
-          <div class="job-actions">${sourceUrl?`<a class="job-btn secondary" href="${esc(sourceUrl)}" target="_blank" rel="noopener noreferrer">Original notice ↗</a>`:""}${applicationUrl?`<a class="job-btn primary" href="${esc(applicationUrl)}" target="_blank" rel="noopener noreferrer">${hasSeparateApply?"Apply here ↗":"View vacancy ↗"}</a>`:""}</div>
+          <div class="job-actions">${pageUrl?`<a class="job-btn secondary" href="${esc(pageUrl)}">Full vacancy page</a>`:""}${sourceUrl?`<a class="job-btn secondary" href="${esc(sourceUrl)}" target="_blank" rel="noopener noreferrer">Original notice ↗</a>`:""}${applicationUrl?`<a class="job-btn primary" href="${esc(applicationUrl)}" target="_blank" rel="noopener noreferrer">${hasSeparateApply?"Apply here ↗":"View vacancy ↗"}</a>`:""}</div>
         </div>
       </article>`;
     }
