@@ -928,6 +928,7 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
+<script src="/mwalimu-watermark.js"></script>
   <script>
     const SUPABASE_URL = "https://ilzbxafrtxfurccqdpub.supabase.co";
     const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_xodjAhF80sHdlo_8TyDCEA_B2ZCA5t_";
@@ -1266,11 +1267,14 @@
           showAuth();
           return;
         }
+        window.MwalimuWatermark?.preload();
         const { data, error } = await supabaseClient.storage.from('mwalimu-resources').createSignedUrl(activeResource.file_path, 120);
         if (error) throw error;
         const response = await fetch(data.signedUrl);
         if (!response.ok) throw new Error('The file could not be downloaded. Please try again.');
-        const blob = await response.blob();
+        // PDFs get the "Downloaded from: mwalimu.site" badge on every page; other files are unchanged.
+        const originalBlob = await response.blob();
+        const blob = window.MwalimuWatermark ? await window.MwalimuWatermark.watermarkDownload(originalBlob) : originalBlob;
         const objectUrl = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = objectUrl;
