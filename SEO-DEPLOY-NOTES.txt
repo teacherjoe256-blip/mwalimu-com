@@ -69,3 +69,24 @@ After deploying
 1. Open https://mwalimu.site/sitemap.xml and confirm it lists /jobs/…, /resources/… URLs.
 2. In Google Search Console, resubmit the sitemap.
 3. Test one job URL in https://search.google.com/test/rich-results (expect "Job posting").
+
+GOOGLE INDEXING API FOR JOBS (3 DEC 2026)
+- Supabase Edge Function google-indexing-sync (code in supabase/functions/) runs every 15 minutes
+  via pg_cron job "mwalimu-google-indexing-sync" (SQL in supabase/migrations/).
+- It tells Google about new job pages (URL_UPDATED), closed jobs (URL_UPDATED so Google recrawls the
+  "closed"/noindex page) and removed/hidden jobs (URL_DELETED). What was sent is recorded in
+  public.mwalimu_indexing_state. Max 180 notifications/day (Google's default quota is 200).
+- It does nothing until the GOOGLE_SERVICE_ACCOUNT_JSON secret is added in
+  Supabase → Edge Functions → Secrets. That service account must be an Owner of the
+  mwalimu.site property in Google Search Console.
+
+CLASS & SUBJECT PAGES (5 DEC 2026)
+- /resources/senior-6, /resources/senior-6-chemistry, /resources/primary-7-mathematics … list every
+  published resource for that class (and subject), grouped by type. They are built live, appear in
+  the sitemap once they have at least one resource, and exist to rank for broad searches such as
+  "Senior 6 Chemistry" or "UACE chemistry papers".
+- Pages also carry the other names people search with (S6, S.6, Senior Six, A-Level, UACE, Chem…),
+  defined in functions/_lib/curriculum.js. P7 → PLE, S4 → UCE, S5/S6 → UACE.
+- Resource pages now show the class in full ("Senior 6"), the exam, and the file name
+  (phone numbers in file names are removed before display).
+- resources.html has a "Browse by class" block linking to the class pages.
