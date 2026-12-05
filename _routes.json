@@ -1,5 +1,0 @@
-{
-  "version": 1,
-  "include": ["/jobs/*", "/resources/*", "/updates", "/updates/*", "/sitemap.xml"],
-  "exclude": []
-}

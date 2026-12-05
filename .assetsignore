@@ -4,9 +4,10 @@
 wrangler.jsonc
 worker
 functions
-_routes.json
 node_modules
 *.py
 README*.txt
 *-NOTES.txt
 FINAL-PRELAUNCH-CHANGES.txt
+supabase
+.wrangler
