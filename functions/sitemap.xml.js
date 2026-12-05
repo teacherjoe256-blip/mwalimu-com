@@ -1,6 +1,7 @@
 // /sitemap.xml — built live from Supabase, so every published job, resource and update
 // is listed (and every closed or removed one drops out) without editing any file.
 import { SITE, db, slugFor, kampalaToday, isoDate } from './_lib/site.js';
+import { classInfo, hubPath } from './_lib/curriculum.js';
 
 const STATIC_PAGES = ['/', '/resources', '/jobs', '/updates', '/academy', '/ai', '/community', '/about', '/contact', '/privacy', '/terms'];
 
@@ -17,7 +18,7 @@ export async function onRequestGet() {
     const today = kampalaToday();
     const [jobs, resources, updates] = await Promise.all([
       db('mwalimu_site_content', `select=id,title,updated_at,created_at&content_type=eq.job&is_published=eq.true&admin_hidden=eq.false&or=(deadline.is.null,deadline.gte.${today})&order=created_at.desc&limit=5000`),
-      db('resources', 'select=id,title,updated_at,created_at&is_published=eq.true&order=created_at.desc&limit=5000'),
+      db('resources', 'select=id,title,class_level,subject,updated_at,created_at&is_published=eq.true&order=created_at.desc&limit=5000'),
       db('mwalimu_site_content', 'select=id,title,updated_at,created_at&content_type=eq.update&is_published=eq.true&order=created_at.desc&limit=5000'),
     ]);
     const add = (prefix, rows) => rows.forEach(r => {
@@ -27,6 +28,16 @@ export async function onRequestGet() {
     });
     add('/jobs', jobs);
     add('/resources', resources);
+    // Topic hubs (/resources/senior-6, /resources/senior-6-chemistry) for every class/subject with content.
+    const hubs = new Map();
+    for (const r of resources) {
+      if (!classInfo(r.class_level)) continue;
+      const mod = isoDate(r.updated_at || r.created_at) || '';
+      for (const path of [hubPath(r.class_level), r.subject ? hubPath(r.class_level, r.subject) : null]) {
+        if (path && (hubs.get(path) || '') < mod) hubs.set(path, mod);
+      }
+    }
+    for (const [path, mod] of hubs) urls.push(entry(path, mod));
     add('/updates', updates);
   } catch (e) {
     // If the database is unreachable, still serve the core pages rather than an error.
