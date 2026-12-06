@@ -6,6 +6,6 @@
   "assets": {
     "directory": ".",
     "binding": "ASSETS",
-    "run_worker_first": ["/jobs/*", "/resources/*", "/updates", "/updates.html", "/updates/*", "/sitemap.xml"]
+    "run_worker_first": ["/", "/index.html", "/resources", "/resources.html", "/jobs", "/jobs.html", "/updates", "/updates.html", "/academy", "/ai", "/community", "/about", "/contact", "/jobs/*", "/resources/*", "/updates/*", "/sitemap.xml"]
   }
 }

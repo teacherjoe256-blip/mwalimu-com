@@ -90,3 +90,29 @@ CLASS & SUBJECT PAGES (5 DEC 2026)
 - Resource pages now show the class in full ("Senior 6"), the exam, and the file name
   (phone numbers in file names are removed before display).
 - resources.html has a "Browse by class" block linking to the class pages.
+
+SEO AUTOPILOT (6 DEC 2026)
+Runs by itself. The only manual job is uploading files (the admin "SEO autopilot" view lists what to upload).
+- Supabase Edge Function seo-engine (supabase/functions/seo-engine) does one task per call; pg_cron jobs
+  "mwalimu-seo-*" call it (supabase/migrations/20261206_seo_autopilot_schedule.sql). Times are UTC.
+    collect   daily 02:15        Search Console clicks/impressions/positions → seo_search_daily (16 months kept)
+    inspect   hourly :25         URL Inspection of sitemap pages → seo_url_status; pages unindexed >7 days are "boosted"
+    enrich    every 20 min       reads each uploaded file (Cloudflare AI) → summary, topics, sample questions, FAQ
+                                 in resource_seo, shown on the resource page. Scanned PDFs are skipped unless
+                                 Gemini works (GEMINI_API_KEY needs billing); retried weekly.
+    hubs      03:40 and 15:40    intro + FAQ for each class/subject page → hub_seo (only when its files change)
+    health    daily 05:05        sitemap, sample pages, title tests, Search Console sitemap errors, job notifier,
+                                 failed runs → seo_health. Resubmits a missing sitemap; reverts tests on broken pages.
+    gaps      Monday 04:30       searches for a class/subject with no files → seo_wishlist (upload wishlist)
+    optimize  Monday 04:40       title/description experiments (seo_overrides) on pages with impressions but
+                                 low CTR; judged after 28 days: kept if CTR and clicks held up, else reverted.
+    report    Monday 05:20       weekly summary → seo_reports; resubmits the sitemap.
+  Every run is logged in seo_runs. Tables: supabase/migrations/20261206_seo_autopilot.sql.
+- The Worker (worker/seo.js) applies live title experiments to any page and adds a
+  "New on Mwalimu.site" block (boosted pages) above the footer of / and /resources. Data cached 5 minutes;
+  if Supabase is down pages are served unchanged. wrangler.jsonc run_worker_first now includes the main pages.
+- Admin dashboard → menu → "SEO autopilot": weekly numbers, upload wishlist, health, experiments, indexing.
+- Secrets used: INDEXING_CRON_SECRET, GOOGLE_SERVICE_ACCOUNT_JSON, CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN,
+  GEMINI_API_KEY (optional), SUPABASE_SERVICE_ROLE_KEY.
+- Manual run of one task (SQL editor): select net.http_post(url := '…/functions/v1/seo-engine', headers := …,
+  body := '{"task":"health"}'::jsonb, timeout_milliseconds := 150000);

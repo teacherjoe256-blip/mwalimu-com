@@ -43,6 +43,18 @@ export function resourceHeading(r) {
   return parts + (r.term ? ` – ${termLabel(r.term)}` : '');
 }
 
+// "What's inside" block from the SEO engine's reading of the file.
+function insideHtml(seo) {
+  if (!seo?.summary) return '';
+  const topics = (seo.topics || []).filter(Boolean);
+  const qs = (seo.sample_questions || []).filter(Boolean);
+  const faq = (seo.faq || []).filter(f => f && f.q && f.a);
+  return `<h2>What's inside</h2><p>${esc(seo.summary)}</p>` +
+    (topics.length ? `<h2>Topics covered</h2><ul class="chips">${topics.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '') +
+    (qs.length ? `<h2>Sample questions</h2><ol>${qs.map(q => `<li>${esc(q)}</li>`).join('')}</ol>` : '') +
+    (faq.length ? `<h2>Questions teachers ask</h2>${faq.map(f => `<h3 style="font-size:16px;margin:16px 0 4px;color:#183729">${esc(f.q)}</h3><p>${esc(f.a)}</p>`).join('')}` : '');
+}
+
 const typeName = t => (CATEGORY[t] || CATEGORY.other)[1];
 const itemLink = x => `<li><a href="/resources/${esc(slugFor(x.title, x.id))}">${esc(x.title)}<small>${esc(resourceHeading(x))}</small></a></li>`;
 
@@ -55,12 +67,16 @@ export async function onRequestGet({ params }) {
 /* ---------------- Item page ---------------- */
 
 async function itemPage(slug, id) {
-  let r, related;
+  let r, related, seo;
   try {
     [r] = await db('resources', `select=${FIELDS}&id=eq.${id}&is_published=eq.true`);
     if (!r) return notFound({ section: '/resources', label: 'Resource' });
-    related = await db('resources', `select=${LIST_FIELDS}&is_published=eq.true&id=neq.${id}` +
-      `&level=eq.${encodeURIComponent(r.level || '')}&order=created_at.desc&limit=80`);
+    [related, [seo]] = await Promise.all([
+      db('resources', `select=${LIST_FIELDS}&is_published=eq.true&id=neq.${id}` +
+        `&level=eq.${encodeURIComponent(r.level || '')}&order=created_at.desc&limit=80`),
+      // Summary written by the SEO engine after reading the file (empty until it has run).
+      db('resource_seo', `select=summary,topics,sample_questions,faq&resource_id=eq.${id}&status=eq.ok`).catch(() => []),
+    ]);
   } catch (e) {
     return errorPage('/resources');
   }
@@ -97,13 +113,13 @@ async function itemPage(slug, id) {
     '@id': SITE + canonical + '#resource',
     name: r.title,
     alternateName: heading,
-    description: userDesc ? `${userDesc}. ${intro}` : intro,
+    description: seo?.summary || (userDesc ? `${userDesc}. ${intro}` : intro),
     url: SITE + canonical,
-    keywords: aka.join(', ') || undefined,
+    keywords: [...aka, ...(seo?.topics || [])].join(', ') || undefined,
     learningResourceType: single,
     educationalLevel: info ? `${info.long} (${info.code}), ${info.stage}` : level,
     about: r.subject ? { '@type': 'Thing', name: r.subject } : undefined,
-    teaches: r.subject || undefined,
+    teaches: seo?.topics?.length ? seo.topics : (r.subject || undefined),
     audience: { '@type': 'EducationalAudience', educationalRole: ['teacher', 'student'], geographicArea: { '@type': 'Country', name: 'Uganda' } },
     educationalAlignment: info ? {
       '@type': 'AlignmentObject', alignmentType: 'educationalLevel', educationalFramework: 'Uganda National Curriculum (NCDC / UNEB)', targetName: info.long,
@@ -139,6 +155,7 @@ async function itemPage(slug, id) {
     <p>${esc(intro)}</p>
     <ul class="chips">${[className, r.subject, info?.exam, term, single].filter(Boolean).map(c => `<li>${esc(c)}</li>`).join('')}</ul>
     ${userDesc ? `<h2>About this resource</h2><p>${esc(userDesc)}</p>` : ''}
+    ${insideHtml(seo)}
     <h2>Who it is for</h2>
     <p>${esc(className)} ${esc(r.subject || '')} teachers and students in Ugandan ${esc(level.toLowerCase())} schools. Use it for ${esc(useFor)}${term ? ` in ${esc(term)}` : ''}.</p>
     ${aka.length ? `<p class="small">Also listed under: ${esc(aka.join(' · '))}.</p>` : ''}
@@ -163,7 +180,7 @@ ${relevant.length ? `<section class="card" style="margin-bottom:40px"><h2 style=
 
   return htmlResponse(page({
     title: `${r.title} – ${heading} | Free Download`,
-    description: clip(intro),
+    description: clip(seo?.summary || intro),
     path: canonical,
     section: '/resources',
     crumbs,
@@ -186,9 +203,12 @@ async function hubPage(slug) {
   if (!hub) return notFound({ section: '/resources', label: 'Resource' });
   const { info } = hub;
 
-  let rows;
+  let rows, hubSeo;
   try {
-    rows = await db('resources', `select=${LIST_FIELDS}&is_published=eq.true&order=created_at.desc&limit=3000`);
+    [rows, [hubSeo]] = await Promise.all([
+      db('resources', `select=${LIST_FIELDS}&is_published=eq.true&order=created_at.desc&limit=3000`),
+      db('hub_seo', `select=intro,faq&path=eq.${encodeURIComponent('/resources/' + String(slug).toLowerCase())}`).catch(() => []),
+    ]);
   } catch (e) {
     return errorPage('/resources');
   }
@@ -258,11 +278,13 @@ async function hubPage(slug) {
     <span class="eyebrow">${esc(info.stage)}${info.exam ? ' · ' + esc(info.exam) : ''} · Uganda</span>
     <h1>${esc(topic)} resources</h1>
     <p class="lede">${esc(intro)}</p>
+    ${hubSeo?.intro && items.length ? `<p>${esc(hubSeo.intro)}</p>` : ''}
     ${aka.length ? `<p class="small">Also searched as: ${esc(aka.join(' · '))}.</p>` : ''}
     ${!subject && subjectsInClass.length ? `<h2>Subjects</h2><ul class="related">${subjectLinks}</ul>` : ''}
     ${sections}
     ${subject && subjectLinks ? `<h2>Other ${esc(info.long)} subjects</h2><ul class="related">${subjectLinks}</ul>` : ''}
     ${otherClasses ? `<h2>${subject ? esc(subject) + ' in other classes' : 'Other classes'}</h2><ul class="related">${otherClasses}</ul>` : ''}
+    ${items.length && hubSeo?.faq?.length ? `<h2>Frequently asked questions</h2>${hubSeo.faq.filter(f => f && f.q && f.a).map(f => `<h3 style="font-size:16px;margin:16px 0 4px;color:#183729">${esc(f.q)}</h3><p>${esc(f.a)}</p>`).join('')}` : ''}
     <a class="btn" style="max-width:340px" href="/resources?level=${esc(info.level)}">Browse all ${esc(info.level.toLowerCase())} resources</a>
   </section>
 </div>`;
