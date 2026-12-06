@@ -218,10 +218,11 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:#43856a;box-shado
 .admin-overview{max-width:1180px;margin:20px auto 36px;padding:0 18px}.admin-overview-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px}.admin-overview-heading h2{font-size:25px;color:#183729;margin:8px 0 0;letter-spacing:-.6px}.overview-refresh{border:1px solid #d7e5da;background:#fff;color:#244c3b;border-radius:999px;padding:10px 15px;font-weight:800;cursor:pointer}.overview-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.overview-card,.overview-list{background:#fff;border:1px solid #e1e9e2;border-radius:18px;padding:17px;box-shadow:0 7px 22px rgba(24,55,41,.055)}.overview-card span{display:block;color:#65746a;font-size:13px;font-weight:700}.overview-card strong{display:block;color:#183729;font-size:32px;line-height:1.2;margin:7px 0}.overview-card small{color:#718077;font-size:11px}.overview-lists{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}.overview-list h3{font-size:16px;color:#183729;margin:0 0 9px}.overview-list-items{min-height:70px}.overview-list-items p{color:#718077;font-size:13px;margin:8px 0}.overview-item{padding:9px 0;border-top:1px solid #edf1ed}.overview-item:first-child{border-top:0}.overview-item strong{display:block;color:#244c3b;font-size:13px;line-height:1.4}.overview-item span{color:#7a867e;font-size:11px}.overview-link{margin-top:8px;border:0;background:#e2eee5;color:#244c3b;border-radius:999px;padding:10px 14px;font-weight:800;cursor:pointer}.overview-status{font-size:12px;color:#718077;margin:10px 2px}.overview-status.error{color:#a52d2d}
 @media(max-width:700px){.admin-overview{padding:0 13px;margin:15px auto 28px}.overview-cards{grid-template-columns:1fr 1fr}.overview-card:last-child{grid-column:1/-1}.overview-lists{grid-template-columns:1fr}.admin-overview-heading h2{font-size:21px}.overview-card{padding:13px}.overview-card strong{font-size:27px}}
 </style>
+<style id="seo-autopilot-style">.seo-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:0 0 20px}.seo-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px}.seo-card span{display:block;font-size:12px;color:var(--muted);font-weight:700}.seo-card strong{display:block;font-size:26px;color:var(--green);margin:4px 0 2px}.seo-card small{color:var(--muted);font-size:12px}.seo-card small.up{color:#1d7a4c}.seo-card small.down{color:var(--red)}.seo-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.seo-grid .panel h2{margin:0 0 4px;font-size:18px}.seo-list{display:flex;flex-direction:column;gap:8px;margin-top:10px}.seo-row{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;padding:10px 12px;border-radius:12px;background:var(--paper);font-size:13px}.seo-row b{display:block;color:var(--ink);overflow-wrap:anywhere}.seo-row small{color:var(--muted);display:block;overflow-wrap:anywhere}.seo-row .num{white-space:nowrap;font-weight:800;color:var(--green)}.seo-pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800;background:var(--green2);color:var(--green)}.seo-pill.bad{background:#f8e4e4;color:var(--red)}@media(max-width:820px){.seo-grid{grid-template-columns:1fr}}</style>
 </head>
 <body>
 <header class="admin-header"><a class="admin-brand" href="/" aria-label="mwalimu.site home"><span class="admin-brand-mark"><img src="/mwalimu-emblem.svg" alt=""></span><span class="admin-brand-name">mwalimu<span>.site</span></span></a><button id="menuToggle" class="menu-toggle" type="button" aria-label="Open admin menu" aria-expanded="false">Menu ☰</button></header>
-<div id="drawerBackdrop" class="drawer-backdrop" hidden></div><aside id="adminDrawer" class="admin-drawer" aria-hidden="true"><div class="drawer-head"><div><small>MWALIMU.SITE</small><h2>Admin menu</h2></div><button id="drawerClose" type="button" aria-label="Close menu">×</button></div><nav><button class="drawer-link active" data-view="dashboardHome"><span>Dashboard home</span></button><button class="drawer-link" data-view="resourceView"><span>Resource library</span></button><button class="drawer-link" data-view="websiteView"><span>Website content management</span></button><a class="drawer-link" href="/" target="_blank" rel="noopener"><span>Visit live website</span></a></nav><div class="drawer-bottom"><span id="drawerUserEmail">Administrator</span><button id="logout" type="button">⇥ &nbsp;Sign out</button></div></aside>
+<div id="drawerBackdrop" class="drawer-backdrop" hidden></div><aside id="adminDrawer" class="admin-drawer" aria-hidden="true"><div class="drawer-head"><div><small>MWALIMU.SITE</small><h2>Admin menu</h2></div><button id="drawerClose" type="button" aria-label="Close menu">×</button></div><nav><button class="drawer-link active" data-view="dashboardHome"><span>Dashboard home</span></button><button class="drawer-link" data-view="resourceView"><span>Resource library</span></button><button class="drawer-link" data-view="websiteView"><span>Website content management</span></button><button class="drawer-link" data-view="seoView"><span>SEO autopilot</span></button><a class="drawer-link" href="/" target="_blank" rel="noopener"><span>Visit live website</span></a></nav><div class="drawer-bottom"><span id="drawerUserEmail">Administrator</span><button id="logout" type="button">⇥ &nbsp;Sign out</button></div></aside>
 <section id="login" class="panel">
  <div class="eyebrow">Administrator access</div><h1>Welcome back.</h1><p class="sub">Sign in with your Mwalimu.site administrator account.</p>
  <form id="loginForm"><label>Email address</label><input id="email" type="email" autocomplete="username" required value="adminmwalimu@gmail.com"><label>Password</label><input id="password" type="password" autocomplete="current-password" required><button class="btn" style="width:100%;margin-top:18px" id="loginBtn">Sign in to dashboard</button></form>
@@ -314,6 +315,19 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:#43856a;box-shado
     <div id="contentList"><div class="empty">Loading website content…</div></div>
    </div>
   </section> </section>
+ <section id="seoView" class="admin-view" hidden>
+  <div class="intro"><div><div class="eyebrow">Runs by itself</div><h1>SEO autopilot</h1><p class="sub">What Google sees, what the autopilot changed this week, and what teachers are searching for that the library does not have yet. Nothing here needs action except uploading the files on the wishlist.</p></div><button type="button" class="btn secondary" id="seoRefresh">Refresh ↻</button></div>
+  <div class="seo-cards" id="seoCards"><article class="seo-card"><span>Loading…</span></article></div>
+  <div class="seo-grid">
+   <article class="panel"><h2>Upload wishlist</h2><p class="hint">Searches that bring people to Google for a class and subject Mwalimu.site has no files for. Uploading these is the single biggest growth lever.</p><div id="seoWishlist" class="seo-list"><p class="hint">Loading…</p></div></article>
+   <article class="panel"><h2>Health checks</h2><p class="hint">Checked daily. Problems the autopilot can fix itself (missing sitemap, broken title tests) are fixed automatically.</p><div id="seoHealth" class="seo-list"><p class="hint">Loading…</p></div></article>
+   <article class="panel"><h2>Title experiments</h2><p class="hint">Pages that show in Google but get few clicks get a new title and description for 4 weeks. Winners are kept, losers reverted.</p><div id="seoExperiments" class="seo-list"><p class="hint">Loading…</p></div></article>
+   <article class="panel"><h2>Top searches this week</h2><div id="seoQueries" class="seo-list"><p class="hint">Loading…</p></div></article>
+   <article class="panel"><h2>Why pages are not indexed yet</h2><p class="hint">New pages usually take 1–4 weeks. Pages waiting more than a week are linked from the homepage automatically.</p><div id="seoIndexing" class="seo-list"><p class="hint">Loading…</p></div></article>
+   <article class="panel"><h2>Autopilot activity</h2><div id="seoRuns" class="seo-list"><p class="hint">Loading…</p></div></article>
+  </div>
+  <p id="seoStatus" class="status" role="status"></p>
+ </section>
 </main>
 <script>
 const SUPABASE_URL="https://ilzbxafrtxfurccqdpub.supabase.co";
@@ -464,11 +478,55 @@ await loadResources()
  });
 
 
-const adminViewIds=["dashboardHome","resourceView","websiteView"];
+const adminViewIds=["dashboardHome","resourceView","websiteView","seoView"];
 function showAdminView(id){if(!adminViewIds.includes(id))return;adminViewIds.forEach(x=>$(x).hidden=x!==id);document.querySelectorAll("[data-view]").forEach(b=>b.classList.toggle("active",b.dataset.view===id));closeAdminMenu();window.scrollTo({top:0,behavior:"smooth"});}
 function openAdminMenu(){$("adminDrawer").classList.add("open");$("adminDrawer").setAttribute("aria-hidden","false");$("drawerBackdrop").hidden=false;$("menuToggle").setAttribute("aria-expanded","true");}
 function closeAdminMenu(){const d=$("adminDrawer");if(!d)return;d.classList.remove("open");d.setAttribute("aria-hidden","true");$("drawerBackdrop").hidden=true;$("menuToggle").setAttribute("aria-expanded","false");}
 $("menuToggle").addEventListener("click",()=>$("adminDrawer").classList.contains("open")?closeAdminMenu():openAdminMenu());$("drawerClose").addEventListener("click",closeAdminMenu);$("drawerBackdrop").addEventListener("click",closeAdminMenu);document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>showAdminView(b.dataset.view)));document.addEventListener("keydown",e=>{if(e.key==="Escape")closeAdminMenu()});
+/* ---------- SEO autopilot view (read-only; data written by the seo-engine function) ---------- */
+const seoEsc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const seoPath=u=>{try{return new URL(u).pathname}catch{return u}};
+const seoRows=(items,fn,empty)=>items&&items.length?items.map(fn).join(""):`<p class="hint">${empty}</p>`;
+const seoWhen=d=>d?new Date(d).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):"";
+let seoLoaded=0;
+async function loadSeo(force){
+ if(!force&&Date.now()-seoLoaded<60000)return;
+ seoLoaded=Date.now();setStatus("seoStatus","Loading SEO data…");
+ const q=(t,f)=>f(db.from(t)).then(r=>{if(r.error)throw r.error;return r.data||[]});
+ try{
+  const since=new Date(Date.now()-3*86400000).toISOString();
+  const [reports,wish,health,tests,status,runs]=await Promise.all([
+   q("seo_reports",t=>t.select("week_start,report").order("week_start",{ascending:false}).limit(1)),
+   q("seo_wishlist",t=>t.select("topic,example_queries,impressions,last_seen").eq("has_content",false).order("impressions",{ascending:false}).limit(25)),
+   q("seo_health",t=>t.select("checked_at,check_name,ok,detail").gte("checked_at",since).order("checked_at",{ascending:false}).limit(60)),
+   q("seo_overrides",t=>t.select("path,title,status,started_at,decided_at,baseline,result").order("started_at",{ascending:false}).limit(20)),
+   q("seo_url_status",t=>t.select("indexed,boosted,coverage_state").eq("in_sitemap",true).limit(5000)),
+   q("seo_runs",t=>t.select("task,started_at,status,details").order("started_at",{ascending:false}).limit(12)),
+  ]);
+  const rep=reports[0]?.report||{};const tw=rep.totals?.thisWeek||{},lw=rep.totals?.lastWeek||{};
+  const delta=(a,b)=>b?`<small class="${a>=b?"up":"down"}">${a>=b?"▲":"▼"} ${Math.abs(Math.round((a-b)/b*100))}% vs previous week</small>`:`<small>first week of data</small>`;
+  const indexed=status.filter(x=>x.indexed).length,boosted=status.filter(x=>x.boosted).length;
+  $("seoCards").innerHTML=`
+   <article class="seo-card"><span>Google clicks (7 days)</span><strong>${tw.clicks??0}</strong>${delta(tw.clicks||0,lw.clicks||0)}</article>
+   <article class="seo-card"><span>Times shown in Google</span><strong>${tw.impressions??0}</strong>${delta(tw.impressions||0,lw.impressions||0)}</article>
+   <article class="seo-card"><span>Average position</span><strong>${tw.position??"–"}</strong><small>lower is better</small></article>
+   <article class="seo-card"><span>Pages indexed</span><strong>${indexed} / ${status.length}</strong><small>${boosted} being boosted</small></article>
+   <article class="seo-card"><span>Files described by AI</span><strong>${rep.enrichedThisWeek??0}</strong><small>this week</small></article>`;
+  $("seoWishlist").innerHTML=seoRows(wish,w=>`<div class="seo-row"><div><b>${seoEsc(w.topic)}</b><small>${seoEsc((w.example_queries||[]).slice(0,3).join(" · "))}</small></div><span class="num">${w.impressions} searches</span></div>`,"No gaps found yet — this fills up as Google sends more searches.");
+  const latest=new Map();health.forEach(h=>{const k=h.check_name+(h.check_name==="page"?h.detail.replace(/^\S+\s/,""):"");if(!latest.has(k))latest.set(k,h)});
+  const all=[...latest.values()],pages=all.filter(h=>h.check_name==="page"),badPages=pages.filter(h=>!h.ok);
+  const checks=[...all.filter(h=>h.check_name!=="page"),...badPages,...(pages.length?[{check_name:"sample_pages",ok:!badPages.length,detail:`${pages.length-badPages.length} of ${pages.length} sample pages load correctly`}]:[])].sort((a,b)=>a.ok-b.ok);
+  $("seoHealth").innerHTML=seoRows(checks.slice(0,12),h=>`<div class="seo-row"><div><b>${seoEsc(h.check_name.replace(/_/g," "))}</b><small>${seoEsc(h.detail)}</small></div><span class="seo-pill ${h.ok?"":"bad"}">${h.ok?"OK":"Problem"}</span></div>`,"No checks have run yet.");
+  $("seoExperiments").innerHTML=seoRows(tests,t=>{const b=t.baseline||{},r=t.result||{};return `<div class="seo-row"><div><b>${seoEsc(t.path)}</b><small>${seoEsc(t.title)}</small><small>CTR before ${b.ctr!=null?(b.ctr*100).toFixed(1)+"%":"–"}${r.ctr!=null?` · after ${(r.ctr*100).toFixed(1)}%`:""} · started ${seoWhen(t.started_at)}</small></div><span class="seo-pill ${t.status==="reverted"?"bad":""}">${seoEsc(t.status)}</span></div>`},"No experiments yet. They start once pages have enough Google impressions.");
+  $("seoQueries").innerHTML=seoRows((rep.topQueries||[]).slice(0,10),x=>`<div class="seo-row"><div><b>${seoEsc(x.query.length>90?x.query.slice(0,90)+"…":x.query)}</b><small>position ${x.position}</small></div><span class="num">${x.clicks} clicks · ${x.impressions} views</span></div>`,"No search data yet.");
+  const reasons={};status.filter(x=>!x.indexed&&x.coverage_state).forEach(x=>reasons[x.coverage_state]=(reasons[x.coverage_state]||0)+1);
+  $("seoIndexing").innerHTML=seoRows(Object.entries(reasons).sort((a,b)=>b[1]-a[1]),([k,v])=>`<div class="seo-row"><div><b>${seoEsc(k)}</b></div><span class="num">${v} pages</span></div>`,"Pages are still being checked.");
+  $("seoRuns").innerHTML=seoRows(runs,r=>`<div class="seo-row"><div><b>${seoEsc(r.task)}</b><small>${seoWhen(r.started_at)}${r.details?.lastError||r.details?.error?" · "+seoEsc(String(r.details.lastError||r.details.error).slice(0,120)):""}</small></div><span class="seo-pill ${r.status==="ok"?"":"bad"}">${seoEsc(r.status||"running")}</span></div>`,"The autopilot has not run yet.");
+  setStatus("seoStatus",reports[0]?`Weekly report for the week of ${reports[0].week_start}.`:"The first weekly report arrives on Monday.");
+ }catch(e){seoLoaded=0;setStatus("seoStatus","Could not load SEO data: "+(e.message||e),true)}
+}
+$("seoRefresh").addEventListener("click",()=>loadSeo(true));
+document.querySelectorAll('[data-view="seoView"]').forEach(b=>b.addEventListener("click",()=>loadSeo()));
  checkSession();
 
 </script>
