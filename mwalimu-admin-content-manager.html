@@ -221,7 +221,7 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:#43856a;box-shado
 </head>
 <body>
 <header class="admin-header"><a class="admin-brand" href="/" aria-label="mwalimu.site home"><span class="admin-brand-mark"><img src="/mwalimu-emblem.svg" alt=""></span><span class="admin-brand-name">mwalimu<span>.site</span></span></a><button id="menuToggle" class="menu-toggle" type="button" aria-label="Open admin menu" aria-expanded="false">Menu ☰</button></header>
-<div id="drawerBackdrop" class="drawer-backdrop" hidden></div><aside id="adminDrawer" class="admin-drawer" aria-hidden="true"><div class="drawer-head"><div><small>MWALIMU.SITE</small><h2>Admin menu</h2></div><button id="drawerClose" type="button" aria-label="Close menu">×</button></div><nav><button class="drawer-link active" data-view="dashboardHome"><span>Dashboard home</span></button><button class="drawer-link" data-view="resourceView"><span>Resource library</span></button><button class="drawer-link" data-view="websiteView"><span>Website content management</span></button><a class="drawer-link" href="/" target="_blank" rel="noopener"><span>Visit live website</span></a></nav><div class="drawer-bottom"><span id="drawerUserEmail">Administrator</span><button id="logout" type="button">⇥ &nbsp;Sign out</button></div></aside>
+<div id="drawerBackdrop" class="drawer-backdrop" hidden></div><aside id="adminDrawer" class="admin-drawer" aria-hidden="true"><div class="drawer-head"><div><small>MWALIMU.SITE</small><h2>Admin menu</h2></div><button id="drawerClose" type="button" aria-label="Close menu">×</button></div><nav><button class="drawer-link active" data-view="dashboardHome"><span>Dashboard home</span></button><button class="drawer-link" data-view="analyticsView"><span>Website analytics</span></button><button class="drawer-link" data-view="resourceView"><span>Resource library</span></button><button class="drawer-link" data-view="websiteView"><span>Website content management</span></button><a class="drawer-link" href="/" target="_blank" rel="noopener"><span>Visit live website</span></a></nav><div class="drawer-bottom"><span id="drawerUserEmail">Administrator</span><button id="logout" type="button">⇥ &nbsp;Sign out</button></div></aside>
 <section id="login" class="panel">
  <div class="eyebrow">Administrator access</div><h1>Welcome back.</h1><p class="sub">Sign in with your Mwalimu.site administrator account.</p>
  <form id="loginForm"><label>Email address</label><input id="email" type="email" autocomplete="username" required value="adminmwalimu@gmail.com"><label>Password</label><input id="password" type="password" autocomplete="current-password" required><button class="btn" style="width:100%;margin-top:18px" id="loginBtn">Sign in to dashboard</button></form>
@@ -244,7 +244,8 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:#43856a;box-shado
 </section>
 
 <main id="app" hidden>
- <section id="dashboardHome" class="admin-view admin-home"><div class="home-hero"><span class="home-kicker">MWALIMU.SITE · ADMINISTRATION</span><h1>Welcome to your<br><em>Mwalimu</em> dashboard.</h1><p>Manage teaching resources, job opportunities and the content that powers Uganda’s teacher platform.</p><div class="home-actions"><button type="button" data-view="resourceView">Open Resource Library →</button><button type="button" data-view="websiteView">Manage Website Content →</button><a href="/" target="_blank" rel="noopener">Visit live website ↗</a></div></div></section>
+ <section id="dashboardHome" class="admin-view admin-home"><div class="home-hero"><span class="home-kicker">MWALIMU.SITE · ADMINISTRATION</span><h1>Welcome to your<br><em>Mwalimu</em> dashboard.</h1><p>Manage teaching resources, job opportunities and the content that powers Uganda’s teacher platform.</p><div class="home-actions"><button type="button" data-view="analyticsView">View Website Analytics →</button><button type="button" data-view="resourceView">Open Resource Library →</button><button type="button" data-view="websiteView">Manage Website Content →</button><a href="/" target="_blank" rel="noopener">Visit live website ↗</a></div></div><div class="mwa-home-strip" id="analyticsHomeStrip" style="margin-top:16px" aria-label="Traffic at a glance" hidden></div></section>
+ <section id="analyticsView" class="admin-view" aria-label="Website analytics" hidden></section>
  <section class="admin-overview" aria-label="Content overview">
   <div class="admin-overview-heading"><div><span class="home-kicker">YOUR CONTENT AT A GLANCE</span><h2>Website overview</h2></div><button type="button" class="overview-refresh" id="refreshOverview">Refresh data ↻</button></div>
   <div class="overview-cards">
@@ -319,6 +320,7 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:#43856a;box-shado
 const SUPABASE_URL="https://ilzbxafrtxfurccqdpub.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY="sb_publishable_xodjAhF80sHdlo_8TyDCEA_B2ZCA5t_";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+window.__MWALIMU_DB__=db;
 const $=id=>document.getElementById(id);
 let user=null,resources=[],editing=null,recoveryMode=false;
 const subjects={primary:["English","Literacy","Mathematics","Science","Social Studies","Religious Education"],secondary:["Biology","Chemistry","Physics","Mathematics","English","Literature in English","Geography","History","ICT","Agriculture","Entrepreneurship","Economics","Christian Religious Education","Islamic Religious Education","Kiswahili","General Paper","Subsidiary Mathematics","Physical Education","Art and Design","Technology and Design","Nutrition and Food Technology"]};
@@ -464,7 +466,7 @@ await loadResources()
  });
 
 
-const adminViewIds=["dashboardHome","resourceView","websiteView"];
+const adminViewIds=["dashboardHome","analyticsView","resourceView","websiteView"];
 function showAdminView(id){if(!adminViewIds.includes(id))return;adminViewIds.forEach(x=>$(x).hidden=x!==id);document.querySelectorAll("[data-view]").forEach(b=>b.classList.toggle("active",b.dataset.view===id));closeAdminMenu();window.scrollTo({top:0,behavior:"smooth"});}
 function openAdminMenu(){$("adminDrawer").classList.add("open");$("adminDrawer").setAttribute("aria-hidden","false");$("drawerBackdrop").hidden=false;$("menuToggle").setAttribute("aria-expanded","true");}
 function closeAdminMenu(){const d=$("adminDrawer");if(!d)return;d.classList.remove("open");d.setAttribute("aria-hidden","true");$("drawerBackdrop").hidden=true;$("menuToggle").setAttribute("aria-expanded","false");}
@@ -485,4 +487,5 @@ $("menuToggle").addEventListener("click",()=>$("adminDrawer").classList.contains
 </div></div>
 <div class="mw-footer-bottom"><span>© mwalimu.site 2026</span><span>Built for the people who teach.</span></div>
 </footer>
+<script src="/mwalimu-admin-analytics.js" defer></script>
 </body></html>

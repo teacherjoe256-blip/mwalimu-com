@@ -12,6 +12,11 @@
   // /admin is rewritten to the content manager, so match on a normalised page name.
   const PAGE = PATH.replace(/\/+$/, "").replace(/\.html$/, "").split("/").pop() || "index";
   const IS_ADMIN = PAGE === "mwalimu-admin-content-manager" || PAGE === "admin";
+  // Search-engine crawlers, link previews and headless browsers run this script too;
+  // counting them would swamp the real visitor numbers, so they are not recorded.
+  const IS_BOT = navigator.webdriver === true ||
+    /bot|crawl|spider|slurp|mediapartners|lighthouse|headless|preview|facebookexternalhit|whatsapp|telegram|bingpreview|pingdom|uptime|phantom|python|curl|wget|httpclient|java\//i
+      .test(navigator.userAgent || "");
 
   function getVisitorId() {
     try {
@@ -71,15 +76,16 @@
   function start(client) {
     if (!client) return;
     const visitorId = getVisitorId();
-    const pageEvent = client.from("mwalimu_analytics_events").insert({
-      event_type: "page_view", content_id: null, page_path: PATH, visitor_id: visitorId
-    });
-    pageEvent.then(({ error }) => {
-      if (error) console.warn("Mwalimu analytics page view:", error.message);
-    });
+    if (!IS_BOT && !IS_ADMIN) {
+      client.from("mwalimu_analytics_events").insert({
+        event_type: "page_view", content_id: null, page_path: PATH.slice(0, 180), visitor_id: visitorId
+      }).then(({ error }) => {
+        if (error) console.warn("Mwalimu analytics page view:", error.message);
+      });
+    }
 
     function record(eventType, contentId) {
-      if (!UUID_RE.test(String(contentId || ""))) return;
+      if (IS_BOT || !UUID_RE.test(String(contentId || ""))) return;
       client.from("mwalimu_analytics_events").insert({
         event_type: eventType, content_id: contentId, page_path: PATH, visitor_id: visitorId
       }).then(({ error }) => {
