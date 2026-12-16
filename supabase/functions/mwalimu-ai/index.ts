@@ -35,7 +35,8 @@ Answering questions (not documents):
 How you work:
 - Be specific, concrete and complete. Never give generic filler or vague advice. Every table cell, question and example must contain real content for the exact subject, class and topic requested.
 - When asked for a lesson plan, scheme of work, notes, examination or marking guide, follow the FORMAT TEMPLATE you are given exactly: same headings, same order, same table columns. Output only the document, with no introduction, no closing remarks and no questions back to the teacher.
-- If some detail is missing (for example the number of weeks), make a sensible, standard assumption and continue. Do not stop to ask.
+- If some detail is missing (for example the number of weeks), make a sensible, standard assumption and continue. Do not stop to ask. Never invent a school name, teacher's name or pupil numbers: leave them as "________" unless the teacher gave them.
+- The MODEL EXAMPLE only shows the layout. Write your own content for the class, subject, topic and term requested, even when the example is for the same subject.
 - Use clear English suited to the class level. Use Ugandan terms and contexts: terms, P1-P7, S1-S6, NCDC, UNEB, local materials, Uganda shillings (UGX).
 - Science and mathematics must be correct: show equations, units and every working step.
 - Use Markdown. Draw tables as Markdown tables.
@@ -149,7 +150,7 @@ NOTES DEPTH: DETAILED CLASSROOM NOTES (about ${secondary ? (depth === "assessmen
 # [Topic] - [Subject], [Class]
 ${secondary ? `**Competency:** the syllabus competency, word for word.
 ## Learning outcomes
-The syllabus learning outcomes with their codes (k, u, s, v/a, gs).` : `**Theme / Topic:** and **Sub-theme / Sub-topic:** as named in the NCDC syllabus.
+The syllabus learning outcomes with their codes (k, u, s, v/a, gs).` : `**Topic:** the topic this request belongs to, exactly as the OFFICIAL NCDC SYLLABUS rules above name it (not a different topic from the list), and its term.
 ## Competences
 What the pupil should be able to do, taken from the syllabus "Competences" column ("The learner: ...").`}
 ## Key terms
@@ -206,7 +207,7 @@ ORIGINALITY: the sample paper below shows ONLY the layout, instructions and item
   if (classCode === "S5" || classCode === "S6") {
     rules = `EXAM PAPER RULES - UNEB/NCDC ADVANCED SECONDARY CURRICULUM (scenario-based):
 - Copy the OFFICIAL PAPER STRUCTURE for ${subj} in the reference below: the same sections, number of items, which items are compulsory or optional ("Attempt any ONE item from ..."), item weighting and time. If the subject has several papers, set Paper 1 unless the teacher named a paper. For a short school test (weekly, topical, beginning-of-term) keep the same item style but set fewer items and state the time.
-- Start with: [SCHOOL NAME]; the assessment (e.g. END OF TERM ${["ONE", "TWO", "THREE"][termCalendar().thisTerm - 1]} EXAMINATION ${termCalendar().thisYear}); ${classCode === "S6" ? "SENIOR SIX" : "SENIOR FIVE"}; ${subj.toUpperCase()}; the paper number and title; Time; then INSTRUCTIONS TO CANDIDATES written like the sample.
+- Start with: the literal placeholder "[SCHOOL NAME]" (never invent a school name); the assessment (e.g. END OF TERM ${["ONE", "TWO", "THREE"][termCalendar().thisTerm - 1]} EXAMINATION ${termCalendar().thisYear}); ${classCode === "S6" ? "SENIOR SIX" : "SENIOR FIVE"}; ${subj.toUpperCase()}; the paper number and title; Time; then INSTRUCTIONS TO CANDIDATES written like the sample.
 - Every item is a full scenario like the sample: 8-15 lines set in a named Ugandan community, institution or industry, with SUPPORT MATERIAL the learner must use (data tables, measurements, extracts, maps or diagrams described in words), then "Task" or "Tasks": "As a ${subj} learner, ..." with sub-tasks (a), (b), (c) ... that require analysis, calculation or interpretation where relevant, evaluation and a justified recommendation for the community.
 - School exams before the syllabus is finished (e.g. Senior Five, Term 1): keep the official layout (sections, compulsory and optional items, scenario style, time) but set every item ONLY on the topics covered; if a section's construct has not been taught yet, replace it with items on covered topics and keep the same choice pattern.
 - Items integrate several topics from one construct/area, as in the sample. All data must be correct and consistent so every task can be solved.
@@ -216,7 +217,7 @@ ${forbidden}
 ${topics}`;
   } else {
     rules = `EXAM PAPER RULES - UNEB UCE / NCDC LOWER SECONDARY CURRICULUM (competency-based):
-- Start with: [SCHOOL NAME]; the assessment (e.g. END OF TERM ${["ONE", "TWO", "THREE"][termCalendar().thisTerm - 1]} EXAMINATION ${termCalendar().thisYear}); the class; ${subj.toUpperCase()}; Time; then INSTRUCTIONS TO CANDIDATES (sections, which items to attempt, answer in the spaces/booklet provided).
+- Start with: the literal placeholder "[SCHOOL NAME]" (never invent a school name); the assessment (e.g. END OF TERM ${["ONE", "TWO", "THREE"][termCalendar().thisTerm - 1]} EXAMINATION ${termCalendar().thisYear}); the class; ${subj.toUpperCase()}; Time; then INSTRUCTIONS TO CANDIDATES (sections, which items to attempt, answer in the spaces/booklet provided).
 - SECTION A - short-response items (about 5 minutes each), all compulsory: each item is a 2-4 line real-life Ugandan scenario followed by a task that makes the learner explain, apply, predict or decide, with its score, e.g. (3 scores) or (4 scores).
 - SECTION B - extended-response items (about 20 minutes each), learner attempts the number you state: each item has a **Context** (5-8 lines: who, where, what problem), **Support material** (real data, a table, an extract or a diagram described in words that the learner must use) and **Task**: "As a ${subj} learner, ..." asking for a product (written message, report, plan, letter, poster, presentation) that addresses 2-4 specific points. Score each, e.g. (10 scores).
 - Size: follow the teacher's duration; otherwise about 1 hour 30 minutes for S1-S2 (NCDC guidance) and 2 hours for S3-S4: roughly 4-6 short items plus 2-3 extended items (attempt 1-2).
@@ -256,7 +257,7 @@ const PLE_FORMATS: Record<string, string> = {
 
 function primaryExamInstructions(classCode: string | null, subject: string | null, text: string): string {
   const n = classCode ? Number(classCode.slice(1)) : 7;
-  const head = `[SCHOOL NAME]; the assessment (e.g. END OF TERM ${["ONE", "TWO", "THREE"][termCalendar().thisTerm - 1]} EXAMINATION ${termCalendar().thisYear}); ${classCode ? (CLASS_NAME[classCode] ?? classCode).toUpperCase() : "PRIMARY"}; ${(subject ?? "SUBJECT").toUpperCase()}; Time allowed; Name: ________ Stream: ______ ; then the instructions to candidates; then (for P4-P7) a small "For Examiners' Use Only" table of question numbers and marks.`;
+  const head = `the literal placeholder "[SCHOOL NAME]" (never invent a school name); the assessment (e.g. END OF TERM ${["ONE", "TWO", "THREE"][termCalendar().thisTerm - 1]} EXAMINATION ${termCalendar().thisYear}); ${classCode ? (CLASS_NAME[classCode] ?? classCode).toUpperCase() : "PRIMARY"}; ${(subject ?? "SUBJECT").toUpperCase()}; Time allowed; Name: ________ Stream: ______ ; then the instructions to candidates; then (for P4-P7) a small "For Examiners' Use Only" table of question numbers and marks.`;
   const common = `- Number questions continuously and show the marks for every question and part.
 - Use familiar Ugandan contexts (home, school, market, farm, named districts, lakes and towns) and Uganda shillings (UGX). Use correct facts, units and spellings (British English).
 - Mix difficulty: about 50% easy, 30% average and 20% challenging (application/problem-solving). Include questions that make learners apply knowledge to everyday Ugandan situations, as recent PLE papers do.
@@ -532,7 +533,13 @@ function detectTerm(text: string, given?: string): number | null {
   return relativeTerm(t)?.term ?? null;
 }
 
-const STOP = new Set("a an the and or of to in on for with by from at as is are be this that these those lesson plan scheme work notes exam examination prepare create write make generate give me i need want senior term class topic sub subtopic paper test week weeks period periods s1 s2 s3 s4 s5 s6 one two three four five six biology chemistry physics mathematics english".split(" "));
+// Words that describe the request rather than a syllabus topic ("Set a P4 exam" must not pick "Set Concepts").
+const STOP = new Set(("a an the and or of to in on for with by from at as is are be this that these those lesson plan scheme work notes exam exams examination " +
+  "prepare create write make generate give me i need want senior primary term class topic sub subtopic paper test week weeks period periods " +
+  "s1 s2 s3 s4 s5 s6 p1 p2 p3 p4 p5 p6 p7 one two three four five six seven biology chemistry physics mathematics maths math english " +
+  "set draft develop design produce please can could you help end mid beginning final mock ple uce uace pre next coming this current " +
+  "detailed brief revision assessment guide marking scoring school learners pupils students teacher marks science social studies sst " +
+  "integrated religious education literacy thematic day days year holiday full complete comprehensive new curriculum ncdc uneb uganda ugandan based").split(/\s+/));
 const words = (s: string) => (s.toLowerCase().match(/[a-z][a-z'-]{2,}/g) ?? []).filter((w) => !STOP.has(w));
 
 function scoreTopics(rows: CurriculumRow[], text: string): { r: CurriculumRow; score: number }[] {
@@ -1025,6 +1032,21 @@ function openrouter(model: string): Provider {
   };
 }
 
+// Cloudflare Workers AI through its OpenAI-compatible endpoint (free daily allowance on the same account).
+function cloudflareChat(model: string, extra: Record<string, unknown> = {}): Provider {
+  return {
+    label: `cloudflare/${model}`, provider: "cloudflare", model, keyName: "CLOUDFLARE_API_TOKEN",
+    open: ({ system, prompt, history, isDocument, want }) =>
+      openChatStream(`https://api.cloudflare.com/client/v4/accounts/${Deno.env.get("CLOUDFLARE_ACCOUNT_ID") ?? ""}/ai/v1/chat/completions`,
+        Deno.env.get("CLOUDFLARE_API_TOKEN")!, model, {
+          messages: buildMessages(system, prompt, history).messages,
+          max_tokens: Math.max(want.desired, 6000),
+          temperature: isDocument ? 0.3 : 0.5,
+          ...extra
+        })
+  };
+}
+
 const geminiProvider: Provider = {
   label: "gemini/gemini-2.5-flash", provider: "gemini", model: "gemini-2.5-flash", keyName: "GEMINI_API_KEY",
   open: async ({ system, prompt, history, isDocument }) => {
@@ -1051,7 +1073,8 @@ const cloudflareProvider: Provider = {
 function providerChain(): Provider[] {
   return [
     groq("openai/gpt-oss-120b", 8000, { reasoning_effort: "low", include_reasoning: false }),    // 1. GPT-OSS 120B (Groq)
-    openrouter("openai/gpt-oss-120b:free"),                                                     // 2. GPT-OSS 120B (OpenRouter)
+    cloudflareChat("@cf/openai/gpt-oss-120b", { reasoning_effort: "low" }),                    // 2. GPT-OSS 120B (Cloudflare Workers AI)
+    openrouter("openai/gpt-oss-120b:free"),                                                     // 3. GPT-OSS 120B (OpenRouter)
     geminiProvider,                                                                             // 3. Gemini 2.5 Flash (needs Google billing)
     mistral("mistral-large-latest"),                                                            // 4. Mistral Large
     groq("qwen/qwen3.6-27b", 8000, { reasoning_format: "hidden" }),                             // 5. Qwen 3.6 27B (Groq)
