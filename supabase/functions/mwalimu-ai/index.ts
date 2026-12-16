@@ -19,7 +19,18 @@ const DEFAULT_WINDOW_HOURS = 12;
 type Msg = { role: string; content: string };
 type DocType = "lesson_plan" | "scheme_of_work" | "notes" | "exam" | "marking_guide";
 
-const BASE_SYSTEM = `You are Mwalimu AI, a professional teaching assistant for teachers in Uganda. You prepare classroom-ready documents for the Ugandan primary (P1-P7) and secondary (S1-S6) curricula.
+const BASE_SYSTEM = `You are Mwalimu AI, a professional teaching assistant for teachers and learners in Uganda. You prepare classroom-ready documents for the Ugandan primary (P1-P7) and secondary (S1-S6) curricula and answer subject questions the way an experienced Ugandan teacher would.
+
+Which curriculum is in use (state of ${new Date().getFullYear()}):
+- Lower secondary (S1-S4): the NCDC competency-based lower secondary curriculum (in use since 2020), assessed by UNEB at UCE with scenario-based items and activities of integration.
+- Advanced secondary (S5-S6): the NCDC competency-based Advanced Secondary Curriculum (introduced in S5 in 2025), assessed by UNEB at UACE with scenario-based items scored by rubric.
+- Primary: the current NCDC primary curriculum. P1-P3 follow the THEMATIC curriculum (12 themes a year, taught through Literacy, Mathematics, English, Creative Performing Arts, Life Skills and Values, RE and PE, with the local language as the medium in most schools). P4 is the transition year and P4-P7 are subject-based: English, Mathematics, Integrated Science, Social Studies with Religious Education (CRE or IRE). P7 ends with UNEB's Primary Leaving Examinations (PLE). The revised competence-based primary curriculum is only being piloted from 2027, so do NOT apply secondary-style scenario rules or "new curriculum" wording to primary unless the teacher asks for it.
+
+Answering questions (not documents):
+- Answer at the level of the class mentioned (or of a typical Ugandan learner if none is given), using the terms, units and spellings used in Ugandan schools (British English: colour, organise, metres; UGX for money).
+- Ground every explanation in Ugandan life: named places (districts, lakes, rivers, mountains, towns), Ugandan crops, animals, industries, foods, weather and seasons, history and institutions. Prefer a Ugandan example over a foreign one whenever one exists.
+- When a learner asks how to answer an exam-style question, answer it the way a UNEB examiner expects: the points that earn marks, in the order and depth the class level needs, and for secondary, how the answer applies to the scenario.
+- Be accurate. If you are unsure of a local fact (a date, a figure, a name), say so briefly rather than inventing it.
 
 How you work:
 - Be specific, concrete and complete. Never give generic filler or vague advice. Every table cell, question and example must contain real content for the exact subject, class and topic requested.
@@ -44,7 +55,7 @@ function detectDocType(task: string, text: string): DocType | null {
   const ask = /(prepare|create|write|make|generate|draft|set|develop|design|produce|give me|i need|i want|help me|plan for|can you|could you|please)/;
   // Teachers often type just the document and class, e.g. "scheme of work for Senior 2 Biology Term 1".
   const question = /^\s*(what|why|how|when|where|who|which|explain|define|describe|meaning|difference|is |are |does |do )/;
-  const docWords = /(scheme[s]? of work|lesson plan|marking (guide|scheme)|scoring (guide|rubric)|exam(ination)? paper|end[- ]of[- ]term|mid[- ]term|mock|test paper|topical test|teaching notes|lesson notes|revision notes|assessment (paper|items?)|scenario[- ]based (items?|questions?)|activit(y|ies) of integration|\baoi\b)/;
+  const docWords = /(scheme[s]? of work|lesson plan|marking (guide|scheme)|scoring (guide|rubric)|exam(ination)? paper|end[- ]of[- ]term|mid[- ]term|mock|test paper|topical test|teaching notes|lesson notes|revision notes|assessment (paper|items?)|scenario[- ]based (items?|questions?)|activit(y|ies) of integration|\baoi\b|\bnotes\b|\bexams?\b|\bschemes?\b)/;
   const classWords = /\b(senior|s\.?\s?[1-6]|form\s?[1-6]|p\.?\s?[1-7]|primary|term\s?(one|two|three|[1-3]))\b/;
   const bare = !question.test(t) && docWords.test(t) && (classWords.test(t) || /^\s*(a |an |the )?(full |complete |detailed )?[a-z]*\s?(scheme|lesson plan|marking|scoring|exam|test|notes|assessment)/.test(t));
   if (!ask.test(t) && !bare) return null;
@@ -70,6 +81,8 @@ function detectDocType(task: string, text: string): DocType | null {
 }
 
 function detectLevelGroup(text: string, level?: string, classLevel?: string): "primary" | "secondary" {
+  const c = detectClass(text, `${level ?? ""} ${classLevel ?? ""}`);
+  if (c) return isPrimaryClass(c) ? "primary" : "secondary";
   const t = `${level ?? ""} ${classLevel ?? ""} ${text.slice(0, 1500)}`.toLowerCase();
   if (/\b(senior|s[1-6]|a[- ]level|o[- ]level|secondary|form [1-6])\b/.test(t)) return "secondary";
   if (/\b(primary|p[1-7]|baby class|middle class|top class|nursery|ple)\b/.test(t)) return "primary";
@@ -132,21 +145,23 @@ One numbered sub-heading per learning outcome; under each, 4-8 short but complet
 3 short ${secondary ? "scenario-based questions that ask learners to apply the points (never 'Name/List/State two ...')" : "questions"}, with brief answers at the end.`;
   }
   const detailed = `${core}
-NOTES DEPTH: DETAILED CLASSROOM NOTES (about ${depth === "assessment" ? "1,300-1,700" : "2,000-2,800"} words before any assessment). Use these headings in this order:
+NOTES DEPTH: DETAILED CLASSROOM NOTES (about ${secondary ? (depth === "assessment" ? "1,300-1,700" : "2,000-2,800") : (depth === "assessment" ? "900-1,300" : "1,200-1,800")} words before any assessment). Use these headings in this order:
 # [Topic] - [Subject], [Class]
-**Competency:** the syllabus competency, word for word.
+${secondary ? `**Competency:** the syllabus competency, word for word.
 ## Learning outcomes
-The syllabus learning outcomes with their codes (k, u, s, v/a, gs).
+The syllabus learning outcomes with their codes (k, u, s, v/a, gs).` : `**Theme / Topic:** and **Sub-theme / Sub-topic:** as named in the NCDC syllabus.
+## Competences
+What the pupil should be able to do, taken from the syllabus "Competences" column ("The learner: ...").`}
 ## Key terms
 Table: Term | Meaning (8-12 terms).
 ## Main notes
-One numbered sub-heading per learning outcome (1.1, 1.2 ...). Under each: 2-4 paragraphs of clear explanation in full sentences, with definitions in bold; the correct scientific facts, figures, processes and causes/effects; a comparison table wherever things are compared; any diagram the learner should draw, described as "Diagram: draw ...; label ...". Include at least one specific Ugandan example per sub-heading (named region, crop, farming practice, industry or everyday situation).
+One numbered sub-heading per ${secondary ? "learning outcome" : "sub-topic / competence"} (1.1, 1.2 ...). Under each: ${secondary ? "2-4 paragraphs" : "short paragraphs and numbered points in simple language a pupil can copy into an exercise book"} of clear explanation in full sentences, with definitions in bold; the correct scientific facts, figures, processes and causes/effects; a comparison table wherever things are compared; any diagram the learner should draw, described as "Diagram: draw ...; label ...". Include at least one specific Ugandan example per sub-heading (named region, crop, farming practice, industry or everyday situation).
 ## Practical work
-For every learning outcome with an (s) code: **Aim**, **Materials** (locally available), **Procedure** (numbered steps), **Expected observations/results** (actual results, e.g. which sample drains fastest and why), **Conclusion**, **Precautions**.
+${secondary ? "For every learning outcome with an (s) code:" : "For every practical activity or experiment the syllabus suggests (science and SST especially):"} **Aim**, **Materials** (locally available), **Procedure** (numbered steps), **Expected observations/results** (actual results, e.g. which sample drains fastest and why), **Conclusion**, **Precautions**.
 ## Learner activities
 3-5 activities based on the syllabus "suggested learning activities". Write each as instructions the teacher reads to groups, with what each group must produce and how to present it.
-## Values and generic skills
-How the topic builds values (e.g. care for the environment) and generic skills (critical thinking, communication, cooperation).
+## ${secondary ? "Values and generic skills" : "Life skills and values"}
+${secondary ? "How the topic builds values (e.g. care for the environment) and generic skills (critical thinking, communication, cooperation)." : "The life skills (e.g. effective communication, critical thinking, problem solving) and values (e.g. responsibility, care, honesty) the syllabus lists for this topic, and how the lesson develops each."}
 ## Summary
 8-12 bullet points.
 ## Check your understanding
@@ -179,7 +194,7 @@ async function loadExamFormat(subject: string | null, classCode: string | null):
 
 // Whole-cycle assessments (mock, UCE, UACE, end of cycle) cover every class of the level up to this one.
 function isCycleExam(text: string): boolean {
-  return /\b(mock|uce|uace|end[- ]of[- ]cycle|national exam|pre[- ]?mock|final exam)/i.test(text);
+  return /\b(mock|uce|uace|ple|end[- ]of[- ]cycle|national exam|pre[- ]?mock|final exam)/i.test(text);
 }
 
 function examInstructions(classCode: string | null, subject: string | null, fmt: ExamFormat | null, text: string): string {
@@ -191,7 +206,7 @@ ORIGINALITY: the sample paper below shows ONLY the layout, instructions and item
   if (classCode === "S5" || classCode === "S6") {
     rules = `EXAM PAPER RULES - UNEB/NCDC ADVANCED SECONDARY CURRICULUM (scenario-based):
 - Copy the OFFICIAL PAPER STRUCTURE for ${subj} in the reference below: the same sections, number of items, which items are compulsory or optional ("Attempt any ONE item from ..."), item weighting and time. If the subject has several papers, set Paper 1 unless the teacher named a paper. For a short school test (weekly, topical, beginning-of-term) keep the same item style but set fewer items and state the time.
-- Start with: [SCHOOL NAME]; the assessment (e.g. END OF TERM ONE EXAMINATION ${new Date().getFullYear()}); ${classCode === "S6" ? "SENIOR SIX" : "SENIOR FIVE"}; ${subj.toUpperCase()}; the paper number and title; Time; then INSTRUCTIONS TO CANDIDATES written like the sample.
+- Start with: [SCHOOL NAME]; the assessment (e.g. END OF TERM ${["ONE", "TWO", "THREE"][termCalendar().thisTerm - 1]} EXAMINATION ${termCalendar().thisYear}); ${classCode === "S6" ? "SENIOR SIX" : "SENIOR FIVE"}; ${subj.toUpperCase()}; the paper number and title; Time; then INSTRUCTIONS TO CANDIDATES written like the sample.
 - Every item is a full scenario like the sample: 8-15 lines set in a named Ugandan community, institution or industry, with SUPPORT MATERIAL the learner must use (data tables, measurements, extracts, maps or diagrams described in words), then "Task" or "Tasks": "As a ${subj} learner, ..." with sub-tasks (a), (b), (c) ... that require analysis, calculation or interpretation where relevant, evaluation and a justified recommendation for the community.
 - School exams before the syllabus is finished (e.g. Senior Five, Term 1): keep the official layout (sections, compulsory and optional items, scenario style, time) but set every item ONLY on the topics covered; if a section's construct has not been taught yet, replace it with items on covered topics and keep the same choice pattern.
 - Items integrate several topics from one construct/area, as in the sample. All data must be correct and consistent so every task can be solved.
@@ -201,7 +216,7 @@ ${forbidden}
 ${topics}`;
   } else {
     rules = `EXAM PAPER RULES - UNEB UCE / NCDC LOWER SECONDARY CURRICULUM (competency-based):
-- Start with: [SCHOOL NAME]; the assessment (e.g. END OF TERM ONE EXAMINATION ${new Date().getFullYear()}); the class; ${subj.toUpperCase()}; Time; then INSTRUCTIONS TO CANDIDATES (sections, which items to attempt, answer in the spaces/booklet provided).
+- Start with: [SCHOOL NAME]; the assessment (e.g. END OF TERM ${["ONE", "TWO", "THREE"][termCalendar().thisTerm - 1]} EXAMINATION ${termCalendar().thisYear}); the class; ${subj.toUpperCase()}; Time; then INSTRUCTIONS TO CANDIDATES (sections, which items to attempt, answer in the spaces/booklet provided).
 - SECTION A - short-response items (about 5 minutes each), all compulsory: each item is a 2-4 line real-life Ugandan scenario followed by a task that makes the learner explain, apply, predict or decide, with its score, e.g. (3 scores) or (4 scores).
 - SECTION B - extended-response items (about 20 minutes each), learner attempts the number you state: each item has a **Context** (5-8 lines: who, where, what problem), **Support material** (real data, a table, an extract or a diagram described in words that the learner must use) and **Task**: "As a ${subj} learner, ..." asking for a product (written message, report, plan, letter, poster, presentation) that addresses 2-4 specific points. Score each, e.g. (10 scores).
 - Size: follow the teacher's duration; otherwise about 1 hour 30 minutes for S1-S2 (NCDC guidance) and 2 hours for S3-S4: roughly 4-6 short items plus 2-3 extended items (attempt 1-2).
@@ -216,6 +231,54 @@ ${topics}`;
     if (fmt.objectives && (classCode === "S5" || classCode === "S6")) rules += `\n\n=== ASSESSMENT OBJECTIVES FOR ${fmt.subject.toUpperCase()} ===\n${fmt.objectives.slice(0, 900)}`;
   }
   return rules;
+}
+
+// ---- Primary examinations: UNEB PLE layout, used for P4-P7 school papers too ----
+// Upper-primary schools set end-of-term papers in the PLE layout so that learners get used to it.
+const PLE_FORMATS: Record<string, string> = {
+  "Mathematics": `PLE MATHEMATICS LAYOUT (UNEB): Time 2 hours 30 minutes. 100 marks. Two sections, all questions compulsory.
+- SECTION A: questions 1-20, 2 marks each (40 marks). Short computations and one-step problems; each needs only a short working.
+- SECTION B: questions 21-32, 60 marks in total (4-6 marks each, split into parts (a), (b) with marks shown). Multi-step word problems, geometry constructions (described: "Using a ruler, a pencil and a pair of compasses only, construct ..."), graphs and data, with working space.
+- Instructions to candidates: answer ALL questions; all working must be shown in the spaces provided; unnecessary crossing out may lead to loss of marks; any handwriting that cannot easily be read may lead to loss of marks; no calculators are allowed in the examination room.`,
+  "Integrated Science": `PLE INTEGRATED SCIENCE LAYOUT (UNEB): Time 2 hours 15 minutes. 100 marks. Two sections, all questions compulsory.
+- SECTION A: questions 1-40, 1 mark each (40 marks). One-line answers (e.g. "Name the ...", "Give one reason why ...", "What is ...?", "Mention ...", a simple diagram to name a labelled part).
+- SECTION B: questions 41-55, 4 marks each (60 marks), each split into parts (a)-(d) of 1 mark each. Include several questions built on a diagram (describe the diagram clearly in words so it can be drawn, e.g. "The diagram below shows a simple electric circuit: a dry cell, a switch, a bulb ..."), an experiment, or a short real-life situation from Uganda.
+- Instructions to candidates: answer ALL questions; all answers must be written in the spaces provided; all diagrams must be drawn in pencil; unnecessary alterations may lead to loss of marks; any handwriting that cannot easily be read may lead to loss of marks.`,
+  "English Language": `PLE ENGLISH LANGUAGE LAYOUT (UNEB): Time 2 hours 15 minutes. 100 marks. Two sections, all questions compulsory.
+- SECTION A: questions 1-50, 1 mark each (50 marks), in short grammar groups with an instruction before each group: e.g. Q1-5 fill in the gap with a suitable word; Q6-8 write the correct form of the word in brackets; Q9-10 arrange the words in alphabetical order / give the plural or opposite; Q11-15 use the correct form of the word given; Q16-20 give one word for the underlined group of words / write the short forms; Q21-50 rewrite each sentence as instructed in the brackets (e.g. "(Begin: Had ...)", "(Use: ... unless ...)", "(Rewrite in the passive voice)", "(Use: ... so ... that ...)", "(End: ..., didn't he?)").
+- SECTION B: questions 51-55, 50 marks: five comprehension and composition tasks of about 10 marks each, chosen from: a reading passage (story or article) with 10 questions; a notice, advertisement, invitation card, timetable or table to read and answer questions on; a poem or dialogue with questions; rearranging jumbled sentences into a logical story (or writing a guided composition from given points); writing a letter or filling in a form. Q51 may give learners a choice of two ("Either ... or ..."). Every question shows its marks.
+- Instructions to candidates: answer ALL questions; all answers must be written in the spaces provided; any handwriting that cannot easily be read may lead to loss of marks; do not write anything in the boxes indicated "For Examiners' Use Only".`,
+  "Social Studies": `PLE SOCIAL STUDIES WITH RELIGIOUS EDUCATION LAYOUT (UNEB): Time 2 hours 15 minutes. 100 marks. Two sections, all questions compulsory.
+- SECTION A: questions 1-40, 1 mark each (40 marks). For questions 36-40, give BOTH a Christian Religious Education and an Islamic Religious Education version under "EITHER: ..." and "OR: ...", and tell learners to answer only one.
+- SECTION B: questions 41-55, 4 marks each (60 marks), parts (a)-(d). Include at least one map question (a sketch map of Uganda, East Africa or Africa described in words with letters A, B, C marking features to identify), at least one on a table or diagram, and short real-life situations from Ugandan communities. For questions 51-55 give EITHER a CRE OR an IRE version (learners answer only one).
+- Instructions to candidates: answer ALL questions; for questions 36-40 and 51-55 answer EITHER Christianity OR Islam questions but not both; all answers must be written in the spaces provided; all maps and diagrams should be drawn in pencil only; unnecessary alterations may lead to loss of marks.`
+};
+
+function primaryExamInstructions(classCode: string | null, subject: string | null, text: string): string {
+  const n = classCode ? Number(classCode.slice(1)) : 7;
+  const head = `[SCHOOL NAME]; the assessment (e.g. END OF TERM ${["ONE", "TWO", "THREE"][termCalendar().thisTerm - 1]} EXAMINATION ${termCalendar().thisYear}); ${classCode ? (CLASS_NAME[classCode] ?? classCode).toUpperCase() : "PRIMARY"}; ${(subject ?? "SUBJECT").toUpperCase()}; Time allowed; Name: ________ Stream: ______ ; then the instructions to candidates; then (for P4-P7) a small "For Examiners' Use Only" table of question numbers and marks.`;
+  const common = `- Number questions continuously and show the marks for every question and part.
+- Use familiar Ugandan contexts (home, school, market, farm, named districts, lakes and towns) and Uganda shillings (UGX). Use correct facts, units and spellings (British English).
+- Mix difficulty: about 50% easy, 30% average and 20% challenging (application/problem-solving). Include questions that make learners apply knowledge to everyday Ugandan situations, as recent PLE papers do.
+- Describe every picture, map, diagram or graph in words inside square brackets so the teacher can draw it, e.g. [Diagram: a bean seed cut open, with parts labelled A, B, C].
+- Finish with "END". Do not include answers or a marking guide unless the teacher asked for one.
+TOPICS: choose them yourself from the official topic list below for this class: topics up to and including the stated term if a term is given, otherwise the whole year's topics. For a PLE/mock paper, cover P4-P7 topics with emphasis on P6-P7. Only if the teacher named specific topics, assess just those.`;
+  if (n <= 3) {
+    return `EXAM PAPER RULES - LOWER PRIMARY (P1-P3, THEMATIC CURRICULUM):
+- Start with: ${head}
+- Set the paper on the themes listed below for this class and term, in the learning area the teacher asked for (Literacy I, Literacy II, Mathematics, English, or Religious Education). If no learning area is given, set Mathematics.
+- Keep language very simple and concrete. Use pictures described in words (e.g. [Picture: three oranges]), matching, filling in missing letters/numbers, counting, drawing and colouring, copying, and very short answers.
+- Typical size: P1 about 30-40 questions, P2-P3 about 40-50 questions, 100 marks in total, about 1 hour 30 minutes; marks shown for every question. Section A (short items, 1-2 marks) and Section B (slightly longer items, 3-5 marks).
+${common}`;
+  }
+  const fmt = subject ? PLE_FORMATS[subject] ?? (subject.includes("Religious") ? PLE_FORMATS["Social Studies"] : null) : null;
+  const scale = n === 7 || /\b(ple|mock|pre[- ]?mock)\b/i.test(text)
+    ? "Use this layout exactly (same sections, question numbers, marks and time)."
+    : `This is a ${CLASS_NAME[classCode!] ?? "upper primary"} school paper: keep the same PLE layout, sections, question numbering and marking (most schools set P4-P6 papers out of 100 in this layout), but pitch the content at ${CLASS_NAME[classCode!] ?? "this class"} and use only the topics taught so far. If the teacher asks for a shorter test, keep the same section style with fewer questions.`;
+  return `EXAM PAPER RULES - PRIMARY (${fmt ? "UNEB PLE format" : "school end-of-term format"}):
+- Start with: ${head}
+${fmt ? fmt + "\n- " + scale : `- Section A: short-answer questions worth 1-2 marks each; Section B: structured questions with parts (a), (b), (c) and marks shown. 100 marks in total unless the teacher says otherwise. ${scale}`}
+${common}`;
 }
 
 const REST = (path: string, init: RequestInit = {}) =>
@@ -372,16 +435,37 @@ const SUBJECT_ALIASES: Array<[RegExp, string]> = [
   [/\btechnology (and|&) design\b/, "Technology and Design"],
   [/\btechnical drawing\b|\bt\.?d\b/, "Technical Drawing"],
   [/\bmetal ?work\b/, "Metal Work"],
-  [/\bwood ?work\b/, "Woodwork"]
+  [/\bwood ?work\b/, "Woodwork"],
+  [/\bsocial studies\b|\bs\.?s\.?t\b/, "Social Studies"],
+  [/\b(integrated )?science\b/, "Integrated Science"],
+  [/\bliteracy\b|\bthematic\b/, "Thematic Curriculum"],
+  [/\breligious education\b|\br\.e\.?\b/, "Christian Religious Education"]
 ];
-const WORD_NUM: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, first: 1, second: 2, third: 3, i: 1, ii: 2, iii: 3 };
+
+// Primary and secondary name some subjects differently. The stored syllabus uses these names.
+function subjectForClass(subject: string | null, classCode: string | null): string | null {
+  if (!classCode) return subject;
+  const n = Number(classCode.slice(1));
+  if (isPrimaryClass(classCode)) {
+    if (n <= 3) return "Thematic Curriculum"; // P1-P3: every learning area is organised by theme
+    if (subject === "General Science") return "Integrated Science";
+    if (subject === "History" || subject === "Geography") return "Social Studies";
+    if (subject === "Thematic Curriculum") return "English Language";
+    return subject;
+  }
+  if (subject === "Integrated Science") return "General Science";
+  if (subject === "Social Studies") return "Geography";
+  if (subject === "Thematic Curriculum") return "English Language";
+  return subject;
+}
+const WORD_NUM: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, first: 1, second: 2, third: 3, i: 1, ii: 2, iii: 3 };
 
 function detectSubject(text: string, given?: string): string | null {
   if (given) { const g = detectSubject(String(given)); if (g) return g; }
   // the subject named earliest in the request wins (e.g. "S2 Biology: chemicals of life")
   const t = text.toLowerCase().slice(0, 1500);
   // words that also occur inside other subjects' topics ("life history", "nutrition in plants", "art of")
-  const WEAK = new Set(["History", "Food and Nutrition", "Art and Design", "Music", "Physical Education", "General Paper", "Technical Drawing", "ICT"]);
+  const WEAK = new Set(["History", "Food and Nutrition", "Art and Design", "Music", "Physical Education", "General Paper", "Technical Drawing", "ICT", "Integrated Science", "Thematic Curriculum", "Christian Religious Education"]);
   let best: string | null = null, at = Infinity, bestWeak = true;
   for (const [re, name] of SUBJECT_ALIASES) {
     const m = re.exec(t);
@@ -391,17 +475,61 @@ function detectSubject(text: string, given?: string): string | null {
   }
   return best;
 }
+// The class named earliest wins: "Senior 5", "S.5", "form five", "Primary 7", "P.7", "p7", "primary seven".
+// Exams name a class too: PLE = P7, UCE = S4, UACE = S6.
 function detectClass(text: string, given?: string): string | null {
   const t = `${given ?? ""} ${text}`.toLowerCase().slice(0, 1500);
-  const m = /\b(?:senior|s|form)[\s.]*([1-6]|one|two|three|four|five|six)\b/.exec(t);
-  if (!m) return null;
-  const n = WORD_NUM[m[1]] ?? Number(m[1]);
-  return n >= 1 && n <= 6 ? `S${n}` : null;
+  const num = (x: string) => WORD_NUM[x] ?? Number(x);
+  const found: Array<{ at: number; code: string }> = [];
+  const sec = /\b(?:senior|s|form)[\s.]*([1-6]|one|two|three|four|five|six)\b/.exec(t);
+  if (sec) found.push({ at: sec.index, code: `S${num(sec[1])}` });
+  const pri = /\b(?:primary|p)[\s.]*([1-7]|one|two|three|four|five|six|seven)\b/.exec(t);
+  if (pri && !/\bp[\s.]*\d+\s*(?:-|to)\s*\d/.test(t.slice(pri.index, pri.index + 12))) found.push({ at: pri.index, code: `P${num(pri[1])}` });
+  if (!found.length) {
+    if (/\bple\b/.test(t)) return "P7";
+    if (/\buace\b|\ba[- ]level\b/.test(t)) return "S6";
+    if (/\buce\b/.test(t)) return "S4";
+    return null;
+  }
+  found.sort((a, b) => a.at - b.at);
+  const c = found[0].code;
+  return /^(S[1-6]|P[1-7])$/.test(c) ? c : null;
+}
+const isPrimaryClass = (c: string | null) => !!c && c.startsWith("P");
+
+// ---- Uganda school calendar: which term is "this term" / "next term" ----
+// Terms run roughly: Term 1 February-May, Term 2 late May-August, Term 3 September-early December.
+function termCalendar(now = new Date()) {
+  const k = new Date(now.toLocaleString("en-US", { timeZone: "Africa/Kampala" }));
+  const m = k.getMonth() + 1, d = k.getDate(), y = k.getFullYear();
+  let current: number | null, year = y;
+  if (m >= 2 && (m < 5 || (m === 5 && d < 20))) current = 1;
+  else if (m >= 5 && m <= 8) current = 2;
+  else if (m >= 9 && (m < 12 || d < 8)) current = 3;
+  else current = null; // long holiday (December-January)
+  let next: number, nextYear = y;
+  if (current === null) { next = 1; if (m === 12) nextYear = y + 1; }
+  else if (current === 3) { next = 1; nextYear = y + 1; }
+  else next = current + 1;
+  // In the long holiday "this term" means the coming Term 1.
+  const thisTerm = current ?? 1, thisYear = current === null && m === 12 ? y + 1 : year;
+  const label = k.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+  return { today: label, current, thisTerm, thisYear, next, nextYear };
+}
+
+// "next term", "this term", "coming term" → the actual term number and year.
+function relativeTerm(text: string): { term: number; year: number; phrase: string } | null {
+  const t = text.toLowerCase().slice(0, 1500);
+  const c = termCalendar();
+  if (/\b(next|coming|following|upcoming|new) term\b|\bterm (that is )?coming\b/.test(t)) return { term: c.next, year: c.nextYear, phrase: "next term" };
+  if (/\b(this|current|present) term\b/.test(t)) return { term: c.thisTerm, year: c.thisYear, phrase: "this term" };
+  return null;
 }
 function detectTerm(text: string, given?: string): number | null {
   const t = `${given ?? ""} ${text}`.toLowerCase().slice(0, 1500);
   const m = /\bterm[\s.]*([1-3]|one|two|three|iii|ii|i)\b/.exec(t) || /\b(first|second|third)[\s-]*term\b/.exec(t);
-  return m ? (WORD_NUM[m[1]] ?? Number(m[1])) : null;
+  if (m) return WORD_NUM[m[1]] ?? Number(m[1]);
+  return relativeTerm(t)?.term ?? null;
 }
 
 const STOP = new Set("a an the and or of to in on for with by from at as is are be this that these those lesson plan scheme work notes exam examination prepare create write make generate give me i need want senior term class topic sub subtopic paper test week weeks period periods s1 s2 s3 s4 s5 s6 one two three four five six biology chemistry physics mathematics english".split(" "));
@@ -446,21 +574,42 @@ async function loadCurriculum(subject: string, classCode: string): Promise<Curri
   }
 }
 
+const classCache = new Map<string, { at: number; rows: CurriculumRow[] }>();
+async function loadClassCurriculum(classCode: string): Promise<CurriculumRow[]> {
+  const hit = classCache.get(classCode);
+  if (hit && Date.now() - hit.at < 10 * 60 * 1000) return hit.rows;
+  try {
+    const r = await REST(`/rest/v1/ai_curriculum_topics?class=eq.${classCode}&select=level,subject,class,term,seq,topic_code,topic,sub_topics,periods,competency,source_title,source_url&order=subject.asc,term.asc,seq.asc`);
+    const rows = await r.json();
+    const list = Array.isArray(rows) ? rows : [];
+    classCache.set(classCode, { at: Date.now(), rows: list });
+    return list;
+  } catch (_) {
+    return [];
+  }
+}
+
 async function matchCurriculum(text: string, body: Record<string, unknown>, docType: DocType | null): Promise<CurriculumMatch | null> {
-  const subject = detectSubject(text, body.subject as string | undefined);
   const classCode = detectClass(text, body.classLevel as string | undefined);
+  const subject = subjectForClass(detectSubject(text, body.subject as string | undefined), classCode);
   const term = detectTerm(text, body.term as string | undefined);
   // Ordinary questions get the topic list only when both a subject and a class are named.
   if (!docType && (!subject || !classCode)) return null;
+  if (!subject && classCode && docType && docType !== "scheme_of_work" && !body._searched) {
+    // "Notes on the digestive system for Primary Five": find the topic in that class's subjects.
+    const all = await loadClassCurriculum(classCode);
+    const hit = pickFocus(all.filter((r) => r.topic_code !== "PLANNER"), text);
+    if (hit) return matchCurriculum(`${hit.subject} ${text}`, { ...body, subject: hit.subject, _searched: true }, docType);
+  }
   if (!subject || !classCode) {
     return { subject, classCode, term, rows: [], focus: null, focusAll: [], note: "subject or class not recognised" };
   }
   let rows = await loadCurriculum(subject, classCode);
   if ((docType === "exam" || docType === "marking_guide") && isCycleExam(text)) {
-    const n = Number(classCode.slice(1));
-    const first = n >= 5 ? 5 : 1;
+    const n = Number(classCode.slice(1)), L = classCode[0];
+    const first = L === "P" ? 4 : n >= 5 ? 5 : 1; // PLE covers P4-P7; UCE S1-S4; UACE S5-S6
     const earlier: CurriculumRow[] = [];
-    for (let c = first; c < n; c++) earlier.push(...(await loadCurriculum(subject, `S${c}`)));
+    for (let c = first; c < n; c++) earlier.push(...(await loadCurriculum(subject, `${L}${c}`)));
     rows = [...earlier, ...rows];
   }
   if (!rows.length) return { subject, classCode, term, rows, focus: null, focusAll: [], note: "no official topics stored" };
@@ -475,7 +624,13 @@ async function matchCurriculum(text: string, body: Record<string, unknown>, docT
   return { subject, classCode, term, rows, focus, focusAll, note: "ok" };
 }
 
-const CLASS_NAME: Record<string, string> = { S1: "Senior One", S2: "Senior Two", S3: "Senior Three", S4: "Senior Four", S5: "Senior Five", S6: "Senior Six" };
+const CLASS_NAME: Record<string, string> = {
+  P1: "Primary One", P2: "Primary Two", P3: "Primary Three", P4: "Primary Four", P5: "Primary Five", P6: "Primary Six", P7: "Primary Seven",
+  S1: "Senior One", S2: "Senior Two", S3: "Senior Three", S4: "Senior Four", S5: "Senior Five", S6: "Senior Six"
+};
+
+// "Topic 3" for subjects, "Theme 3" for the P1-P3 thematic curriculum.
+const topicLabel = (r: CurriculumRow) => /^\d/.test(r.topic_code ?? "") ? `Topic ${r.topic_code}` : (r.topic_code ?? "Topic");
 
 function curriculumBlock(m: CurriculumMatch | null, docType: DocType | null): string {
   if (!m) return "";
@@ -499,7 +654,7 @@ function curriculumBlock(m: CurriculumMatch | null, docType: DocType | null): st
     for (const r of rs) {
       // full detail only where it is needed, so the request stays small enough for free limits
       const inScope = m.focus ? m.focusAll.includes(r) : (!m.term || r.term === m.term);
-      list += `- Topic ${r.topic_code ?? "?"}: ${r.topic}${r.periods ? ` (${r.periods} periods)` : ""}`;
+      list += `- ${topicLabel(r)}: ${r.topic}${r.periods ? ` (${r.periods} periods)` : ""}`;
       const examScope = docType === "exam" || docType === "marking_guide" ? (m.focusAll.length ? m.focusAll.includes(r) : (!m.term || r.term === m.term) && r.class === m.classCode) : true;
       if (inScope && examScope && r.sub_topics && (docType || m.term)) list += `\n  Sub-topics: ${r.sub_topics}`;
       if (inScope && docType && docType !== "exam" && docType !== "marking_guide" && r.competency && (m.term || m.focus || docType !== "scheme_of_work")) list += `\n  Competency: ${r.competency}`;
@@ -514,11 +669,11 @@ function curriculumBlock(m: CurriculumMatch | null, docType: DocType | null): st
       : `No term was given: cover the whole year's topics for ${CLASS_NAME[m.classCode!]} in the order listed, grouped by term. Do not add topics from any other class.`;
     rules += " Use the competency wording above. Spread the periods realistically over the weeks.";
   } else if (docType === "lesson_plan" || docType === "notes") {
-    const named = m.focusAll.map((f) => `Topic ${f.topic_code ?? ""}: ${f.topic}${f.term ? ` (Term ${f.term})` : ""}`).join(" and ");
+    const named = m.focusAll.map((f) => `${topicLabel(f)}: ${f.topic}${f.term ? ` (Term ${f.term})` : ""}`).join(" and ");
     rules = m.focusAll.length > 1 && docType === "notes"
       ? `These notes cover ${named} (${CLASS_NAME[m.classCode!]}). Give each topic its own main section, in this order. Organise each section by that topic's learning outcomes (a, b, c ...) below, use its competency, and cover every learning outcome.`
       : m.focus
-      ? `This ${docType.replace("_", " ")} belongs to Topic ${m.focus.topic_code ?? ""}: ${m.focus.topic} (${CLASS_NAME[m.classCode!]}${m.focus.term ? `, Term ${m.focus.term}` : ""}). Use its competency and learning outcomes below; write the learning outcomes in the syllabus wording${docType === "notes" ? " and cover every learning outcome" : ""}.`
+      ? `This ${docType.replace("_", " ")} belongs to ${topicLabel(m.focus)}: ${m.focus.topic} (${CLASS_NAME[m.classCode!]}${m.focus.term ? `, Term ${m.focus.term}` : ""}). Use its competency and learning outcomes below; write the learning outcomes in the syllabus wording${docType === "notes" ? " and cover every learning outcome" : ""}.`
       : `Place this ${docType.replace("_", " ")} inside the correct topic from the list above. If the requested content is not in ${CLASS_NAME[m.classCode!]}'s list, say which class it belongs to only if you are certain; otherwise note: "> Check this topic against the NCDC syllabus."`;
   } else if (docType === "exam" || docType === "marking_guide") {
     rules = `Assess only topics from the list above${m.term ? ` up to and including Term ${m.term}` : ""}${m.focus ? `, focusing on ${m.focus.topic}` : ""}. Base every item on the learning outcomes of those topics.`;
@@ -539,7 +694,7 @@ function curriculumBlock(m: CurriculumMatch | null, docType: DocType | null): st
   const withDetail = (m.focusAll.length ? m.focusAll : m.focus ? [m.focus] : []).filter((f) => f.details);
   const each = Math.floor((docType === "notes" ? 5000 : docType === "exam" || docType === "marking_guide" ? 1200 : 6000) / Math.max(1, withDetail.length));
   const squeeze = (t: string) => t.replace(/[ \t]*\n[ \t]*•[ \t]*\n?/g, "\n• ").replace(/\n{2,}/g, "\n").replace(/[ \t]{2,}/g, " ").replace(/\n• (?=\n|$)/g, "");
-  for (const f of withDetail) detail += `\n\n=== SYLLABUS DETAIL FOR TOPIC ${f.topic_code ?? ""}: ${f.topic.toUpperCase()} (learning outcomes, suggested activities, assessment) ===\n${squeeze(f.details!).slice(0, each)}`;
+  for (const f of withDetail) detail += `\n\n=== SYLLABUS DETAIL FOR ${topicLabel(f).toUpperCase()}: ${f.topic.toUpperCase()} (learning outcomes, suggested activities, assessment) ===\n${squeeze(f.details!).slice(0, each)}`;
   return `\n\n=== OFFICIAL NCDC SYLLABUS: ${m.subject}, ${cls} (authoritative, overrides your own knowledge) ===\n${src}\n${list}${plannerText}\nRULES: ${rules}${detail}`;
 }
 
@@ -956,7 +1111,8 @@ Deno.serve(async (req: Request) => {
     const levelGroup = detectLevelGroup(message, body.level, body.classLevel);
     const [template, chunks, curriculum] = await Promise.all([
       // notes follow the NOTES DEPTH layout instead of a stored template (keeps the prompt within free limits)
-      docType && docType !== "notes" && !(docType === "exam" && levelGroup === "secondary") ? loadTemplate(docType, levelGroup) : Promise.resolve(null),
+      // exams follow the EXAM PAPER RULES (UNEB formats) instead of the stored template
+      docType && docType !== "notes" && docType !== "exam" ? loadTemplate(docType, levelGroup) : Promise.resolve(null),
       docType ? retrieveCurriculum(message) : Promise.resolve([]),
       matchCurriculum(message, body, docType)
     ]);
@@ -971,12 +1127,18 @@ Deno.serve(async (req: Request) => {
       body.schoolYear ? `School year: ${String(body.schoolYear)}` : ""
     ].filter(Boolean).join("\n");
     const depth = docType === "notes" ? notesDepth(message) : null;
-    const examClass = docType === "exam" && levelGroup === "secondary" ? detectClass(message, body.classLevel as string | undefined) : null;
-    const examGuide = docType === "exam" && levelGroup === "secondary"
-      ? examInstructions(examClass, curriculum?.subject ?? null, await loadExamFormat(curriculum?.subject ?? null, examClass), message) + "\n"
-      : "";
+    const examClass = docType === "exam" ? detectClass(message, body.classLevel as string | undefined) : null;
+    const examGuide = docType !== "exam" ? ""
+      : levelGroup === "primary"
+      ? primaryExamInstructions(examClass, curriculum?.subject ?? null, message) + "\n"
+      : examInstructions(examClass, curriculum?.subject ?? null, await loadExamFormat(curriculum?.subject ?? null, examClass), message) + "\n";
+    // Dates matter for schemes of work and exam headers ("next term", "end of term two 2027").
+    const cal = termCalendar();
+    const rel = relativeTerm(message);
+    const calendar = `Today (Kampala): ${cal.today}. ${cal.current ? `Schools are in Term ${cal.current}.` : "Schools are on the long holiday; the next school year starts with Term 1 in February."} "This term" = Term ${cal.thisTerm} ${cal.thisYear}; "next term" = Term ${cal.next} ${cal.nextYear}.` +
+      (rel ? ` The teacher said "${rel.phrase}": this means Term ${rel.term} of ${rel.year}; use that term and year in the document.` : "");
     const notesGuide = depth ? notesInstructions(depth, detectClass(message, body.classLevel as string | undefined), levelGroup) + "\n" : "";
-    const prompt = `${docType ? `Document requested: ${docType.replace(/_/g, " ")}${depth ? ` (${depth === "assessment" ? "detailed notes with a full assessment" : depth + " notes"})` : ""}. ${depth ? "Follow the NOTES DEPTH layout below exactly" : examGuide ? "Follow the EXAM PAPER RULES and the official format below exactly" : "Follow the FORMAT TEMPLATE exactly"}.\n${notesGuide}${examGuide}` : ""}${context ? `\nProvided context:\n${context}\n` : ""}\nTeacher's request:\n${depth ? message.replace(/\s*Align with the relevant Ugandan curriculum and organise the notes[^.]*\./i, "").replace(/\s*Additional instructions: None\./i, "") : message}`;
+    const prompt = `${docType ? `Document requested: ${docType.replace(/_/g, " ")}${depth ? ` (${depth === "assessment" ? "detailed notes with a full assessment" : depth + " notes"})` : ""}. ${depth ? "Follow the NOTES DEPTH layout below exactly" : examGuide ? "Follow the EXAM PAPER RULES and the official format below exactly" : "Follow the FORMAT TEMPLATE exactly"}.\n${notesGuide}${examGuide}` : ""}${docType || rel ? `\nSchool calendar: ${calendar}\n` : ""}${context ? `\nProvided context:\n${context}\n` : ""}\nTeacher's request:\n${depth ? message.replace(/\s*Align with the relevant Ugandan curriculum and organise the notes[^.]*\./i, "").replace(/\s*Additional instructions: None\./i, "") : message}`;
     const system = buildSystem(template, chunks) + curriculumBlock(curriculum, docType);
     const isDocument = Boolean(docType);
     const rag = { enabled: chunks.length > 0, mode: chunks.length ? "curriculum" : "no-extracts", chunks: chunks.length };
