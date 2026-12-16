@@ -173,6 +173,254 @@ ${assessmentSection(classCode, levelGroup)}
 The assessment is the most important part of this request: write every item in full with real contexts and data, and a complete scoring guide.`;
 }
 
+// ---- Official UNEB paper layouts, new curricula (one entry per subject) ----
+// UACE: NCDC Advanced Secondary Curriculum Assessment Guidelines (2026) for the sections/items,
+//       UNEB UACE Nov/Dec 2026 timetable for paper codes and times.
+// UCE:  UNEB UCE Oct/Nov 2024 (New Lower Secondary Curriculum) and 2025 timetables for codes and times;
+//       layouts from the UNEB 2024 sample papers and the 2024-2025 UCE papers.
+// Each entry: papers in order; the first theory paper is the default.
+type PaperSpec = { no: string; code: string; title: string; time: string; layout: string; practical?: boolean };
+const SCEN = "Every item is a scenario (a Ugandan context with support material) followed by a task.";
+const UACE_PAPERS: Record<string, PaperSpec[]> = {
+  "Chemistry": [
+    { no: "1", code: "P525/1", title: "Chemistry (Theory)", time: "2 hours 45 minutes", layout: `6 items, answer 4. SECTION A: 2 compulsory items, one from Construct 3 (Stoichiometry, Thermochemistry and Reaction Kinetics) and one from Construct 4 (Chemical Equilibria and Electrochemical Systems). SECTION B: Part I - 2 items from Construct 1 (Atomic Structure, Bonding and Periodicity), attempt any ONE; Part II - 2 items from Construct 2 (Organic Molecules: Structure, Reactivity and Applications), attempt any ONE. ${SCEN}` },
+    { no: "2", code: "P525/2", title: "Chemistry (Practical)", time: "3 hours 15 minutes", practical: true, layout: "2 compulsory practical items from any of the four constructs, testing science process skills: the candidate is given reagents labelled FA1, FA2 ... and apparatus, carries out the investigation (titration, rates, qualitative analysis, preparation), records results in tables, analyses them and makes recommendations for the scenario. (The 2026 timetable also runs a second practical session, P525/3, 3 hours 15 minutes.)" }
+  ],
+  "Physics": [
+    { no: "1", code: "P510/1", title: "Physics (Theory)", time: "3 hours (UNEB 2026 timetable; NCDC sample: 2 hours 40 minutes)", layout: `7 items, answer 4, each item 20 marks. SECTION A: 1 compulsory item from Construct 4 (Particles). SECTION B: 2 items from Construct 1 (Force and Motion), answer ONE. SECTION C: 2 items from Construct 2 (Energy), answer ONE. SECTION D: 2 items from Construct 3 (Charges and Fields), answer ONE. ${SCEN} Show all calculations and assumptions.` },
+    { no: "2", code: "P510/2", title: "Physics (Practical)", time: "3 hours 15 minutes", practical: true, layout: "2 scenario-based practical items from any construct; the candidate attempts ONE. For the item: identify the problem/relationship and hypothesis, plan and carry out a valid experiment (apparatus listed), record readings in a table with correct accuracy, plot a graph, find gradient/intercept, draw conclusions, discuss errors and improvements. (The 2026 timetable also runs a second practical session, P510/3.)" }
+  ],
+  "Biology": [
+    { no: "1", code: "P530/1", title: "Biology (Theory)", time: "3 hours", layout: `6 items, answer 4. SECTION A: 2 compulsory items, one from Construct 1 (Cellular Organisation, Respiration and Molecular Analysis) and one from Construct 2 (Plant Physiology and Adaptation). SECTION B: Part I - 2 items from Construct 3 (Organismal Systems and Homeostasis), answer ONE; Part II - 2 items from Construct 4 (Genetic, Evolutionary and Ecological Dynamics), answer ONE. ${SCEN}` },
+    { no: "2", code: "P530/2", title: "Biology (Practical)", time: "3 hours 15 minutes", practical: true, layout: "2 compulsory scenario-based items, answered in the question booklet: one scientific investigation that solves the challenge in the scenario (specimens/solutions provided, procedure, results table, graph, conclusion); one relating the structure and behaviour of provided specimens to their survival (drawings in sharp pencil, observations, explanations). (The 2026 timetable also runs a second practical session, P530/3.)" }
+  ],
+  "Principal Mathematics": [
+    { no: "1", code: "P425/1", title: "Principal Mathematics Paper 1", time: "3 hours (UNEB 2026 timetable; NCDC sample: 2 hours 20 minutes)", layout: `5 equally weighted items, answer 3. SECTION A: 1 compulsory item on Geometry. SECTION B: 2 items on Algebra, answer ONE. SECTION C: 2 items on Calculus, answer ONE. ${SCEN} Graph paper, silent non-programmable scientific calculators and mathematical tables may be used.` },
+    { no: "2", code: "P425/2", title: "Principal Mathematics Paper 2", time: "2 hours 30 minutes", layout: `4 equally weighted items, answer 3. SECTION A: 2 compulsory items on Data Analysis and Probability (statistics). SECTION B: 2 items on Mechanics, answer ONE. ${SCEN}` }
+  ],
+  "Subsidiary Mathematics": [
+    { no: "1", code: "S475/1", title: "Subsidiary Mathematics", time: "2 hours 30 minutes", layout: `One paper. Follow the A-level pattern: a compulsory Section A and a Section B with a choice ("answer ONE item from each part"), about 5 items, answer 3; cover algebra, calculus, statistics/probability and mechanics-free applications used in arts and business combinations. ${SCEN}` }
+  ],
+  "Agriculture": [
+    { no: "1", code: "P515/1", title: "Agriculture: Principles and Practices (Theory)", time: "3 hours", layout: `6 items, answer 4, each 20 scores. SECTION A: 2 compulsory items - Part I: Construct 3 (Value addition to farm animals and animal products); Part II: Construct 4 (Agricultural biology in crop and animal production). SECTION B: 2 items from Construct 1 (Animal Production), answer ONE. SECTION C: 2 items from Construct 2 (Crop Production), answer ONE. ${SCEN}` },
+    { no: "2", code: "P515/2", title: "Agriculture Principles and Practices (Practical)", time: "2 hours 30 minutes", practical: true, layout: "2 compulsory items (10 scores each) presenting a farm phenomenon with specimens: one solved by a scientific investigation, one by observation of specimens to recommend actions. (A project, 50 scores, is assessed separately.)" }
+  ],
+  "Economics": [
+    { no: "1", code: "P220/1", title: "Economics Paper 1", time: "3 hours", layout: `5 items, answer 4. SECTION A: 2 compulsory items from Construct 1 (Resource Allocation). SECTION B: 3 items from Construct 4 (Population and Labour Dynamics for Production), answer TWO. ${SCEN}` },
+    { no: "2", code: "P220/2", title: "Economics Paper 2", time: "3 hours", layout: `5 items, answer 4. SECTION A: 2 compulsory items from Construct 2 (Economic Strategy). SECTION B: 3 items from Construct 3 (Economic Planning and Policy), answer TWO. ${SCEN}` }
+  ],
+  "Entrepreneurship": [
+    { no: "1", code: "P230/1", title: "Entrepreneurship Education Paper 1", time: "3 hours", layout: `5 items, answer 4. SECTION A: 2 compulsory items. SECTION B: 3 items, answer TWO. Items from Construct 1 (Exploring Entrepreneurial Investment Opportunities) and Construct 3 (Supporting Business for Sustainability). ${SCEN}` },
+    { no: "2", code: "P230/2", title: "Entrepreneurship Education Paper 2", time: "3 hours", layout: `5 items, answer 4. SECTION A: 2 compulsory items. SECTION B: 3 items, answer TWO. All items from Construct 2 (Managing a Business for Sustainability), set on school business clubs and field trips. ${SCEN}` }
+  ],
+  "Geography": [
+    { no: "1", code: "P250/1", title: "Geography Paper 1 (Physical Geography)", time: "3 hours", layout: `Answer 3 items. SECTION A: 1 compulsory item (geographic skills: map/photograph/statistics work) on Constructs 1-2 (Geomorphic Processes; Weather and Climate Systems). SECTION B: Part I and Part II, 2 items each from Constructs 1-2, answer ONE from each part. ${SCEN} Candidates may use sketch maps, diagrams and statistics.` },
+    { no: "2", code: "P250/2", title: "Geography Paper 2 (World Problems and Development / Human Geography)", time: "3 hours", layout: `Answer 3 items. SECTION A: 1 compulsory skills item on Constructs 3-4. SECTION B: Part I - 2 items from Construct 3 (Human-Environment Interaction), answer ONE; Part II - 2 items from Construct 4 (Management of Natural Resources), answer ONE. ${SCEN}` }
+  ],
+  "History": [
+    { no: "1", code: "P210/1", title: "History Paper 1: World Socio-Economic and Political History since 1800", time: "3 hours (UNEB 2026 timetable; NCDC sample: 2 hours 20 minutes)", layout: `4 equally weighted items, answer 2. SECTION A: 2 items from Construct 1 (pre-colonial and post-colonial African structures and socio-economic developments), answer ONE. SECTION B: 2 items from Construct 2 (imperialism, nationalism and political developments in Africa and beyond), answer ONE. ${SCEN}` },
+    { no: "2", code: "P210/2", title: "History Paper 2: History of World Affairs since 1789", time: "2 hours 30 minutes", layout: `4 equally weighted items, answer 2. SECTION A: 2 items from Construct 3 (world revolutions and diplomacy), answer ONE. SECTION B: 2 items from Construct 4 (key historical events and ideologies), answer ONE. ${SCEN}` }
+  ],
+  "Christian Religious Education": [
+    { no: "1", code: "P245/1", title: "Christian Religious Education Paper 1", time: "3 hours", layout: `4 items, answer 3. SECTION A: 2 compulsory items from Constructs 1 and 3. SECTION B: 2 items from Construct 2, answer ONE. Start each item on a fresh page. ${SCEN}` },
+    { no: "2", code: "P245/2", title: "Christian Religious Education Paper 2", time: "2 hours 30 minutes", layout: `Answer 2 items. SECTION A: 2 items from Construct 4, answer ONE. SECTION B: 2 items from Construct 5, answer ONE. ${SCEN}` }
+  ],
+  "Islamic Religious Education": [
+    { no: "1", code: "P235/1", title: "Islamic Religious Education Paper 1", time: "3 hours", layout: `4 items, answer 3, all items carry equal marks. SECTION A: 2 compulsory items from Constructs 1 and 2. SECTION B: 2 items from Construct 3, answer ONE. Quote Qur'an and Hadith references correctly. ${SCEN}` },
+    { no: "2", code: "P235/2", title: "Islamic Religious Education Paper 2", time: "2 hours 30 minutes", layout: `Answer 2 items. SECTION A: 2 items from Construct 4, answer ONE. SECTION B: 2 items from Construct 5, answer ONE. ${SCEN}` }
+  ],
+  "Literature in English": [
+    { no: "1", code: "P310/1", title: "Literature in English Paper 1 (Critiquing Literary Works)", time: "3 hours", layout: "Answer 3 items. SECTION A: 1 compulsory passage (prose or poetry) printed in full, with tasks. SECTION B: 4 scenario-based essay items on the prescribed texts, answer TWO (one on Drama, one on the Novel or Short Story)." },
+    { no: "2", code: "P310/2", title: "Literature in English Paper 2 (Composition of Literary Works)", time: "3 hours", layout: "3 items, answer ONE: each asks for an original literary composition on a given theme/title (e.g. a prose piece, a scene of a one-act play, a short story or poem), scored with an analytic rubric. Compositions must be original." }
+  ],
+  "General Paper": [
+    { no: "1", code: "S101/1", title: "General Paper", time: "2 hours 40 minutes", layout: "One paper. SECTION A: 1 compulsory item (30 scores) on effective communication and use of language in context (e.g. a text, cartoon or data to interpret and a functional writing task). SECTION B: 2 items (50 scores each) on critical analysis and innovation to address community issues, answer ONE. Begin each item on a new page; formal language, examples and citation where applicable." }
+  ],
+  "Subsidiary ICT": [
+    { no: "1", code: "S850/1", title: "Subsidiary ICT Paper 1 (Theory)", time: "2 hours", layout: `Answer 2 items. PART I: 2 items from Construct 2 (ICT Systems Operation and Maintenance), answer ONE. PART II: 2 items from Construct 4 (Digital Communication and Emerging Technologies), answer ONE. Responses in formal writing layouts (report, memo, proposal). ${SCEN}` },
+    { no: "2", code: "S850/2", title: "Subsidiary ICT Paper 2 (Practical)", time: "2 hours 30 minutes (including printing)", practical: true, layout: "2 compulsory hands-on items on Construct 1 (Digital Content Creation: word processing, presentation, publication) and Construct 3 (Data and Information Management: spreadsheet, database), with the data to enter and the exact outputs to produce and print." }
+  ],
+  "Kiswahili": [
+    { no: "1", code: "P320/1", title: "Fasihi ya Kiswahili", time: "2 hours 30 minutes", layout: "Written in Kiswahili. Literature paper on the prescribed texts (riwaya, tamthilia, hadithi fupi, ushairi): a compulsory section (e.g. an extract/poem to analyse) and a choice of scenario-based essay items on the set books." },
+    { no: "2", code: "P320/2", title: "Lugha ya Kiswahili", time: "3 hours", layout: "Written in Kiswahili. Language paper: comprehension (ufahamu), summary (ufupisho), grammar/language use (matumizi ya lugha), translation and a composition (insha) with a choice of scenario-based tasks." }
+  ],
+  "French": [
+    { no: "1", code: "P330/1", title: "French: Reading, Translation and Writing", time: "3 hours", layout: "Written in French. SECTION A: Réception écrite (20 points) - an authentic text with 20 questions (vrai/faux with justification, QCM, oui/non table, short answers). SECTION B: Traduction (20 points) - translate an English informative text of not more than 120 words into French. SECTION C: Production écrite (20 points) - 2 scenario-based topics, choose ONE, at least 180 words." },
+    { no: "2", code: "P330/2", title: "French Oral", time: "Section A 30 minutes; Section B 25 minutes per candidate", practical: true, layout: "SECTION A: listening comprehension of a recording, 16 tasks (16 points). SECTION B: Part 1 monologue - 2 scenario tasks, choose ONE (12 points); Part 2 interaction with the examiner - 2 scenario tasks, choose ONE (12 points); 10 minutes preparation." }
+  ],
+  "Latin": [
+    { no: "1", code: "P350/1", title: "Latin: Reading, Translation and Writing", time: "3 hours", layout: "Instructions in Latin. Answer 3 items, one from each section. SECTION A (Legens): 3 texts (prose; verse - poem or Christian hymn; play), answer ONE. SECTION B: translation. SECTION C (Scribens): 3 writing tasks, answer ONE." },
+    { no: "2", code: "P350/2", title: "Latin Oral", time: "2A 40 minutes; 2B about 30 minutes per candidate", practical: true, layout: "2A listening; 2B speaking: 10 minutes preparation, 5 minutes monologue and 5 minutes dialogue, choosing 1 of 3 scenarios for each." }
+  ],
+  "Arabic": [
+    { no: "1", code: "P370/1", title: "Arabic: Reading, Translation and Writing", time: "3 hours (NCDC sample: 2½ hours)", layout: "Written in Arabic. 4 items, answer 3. SECTION A: 1 compulsory reading item (passage with questions). SECTION B: 1 compulsory translation item. SECTION C: 2 writing items, answer ONE." },
+    { no: "2", code: "P370/2", title: "Arabic Oral (Listening and Speaking)", time: "about 1 hour 40 minutes", practical: true, layout: "Paper 2A: 1 compulsory listening item (1 hour). Paper 2B: monologue and dialogue, choose one item from each part (40 minutes)." }
+  ],
+  "Chinese": [
+    { no: "1", code: "P372/1", title: "Chinese: Reading and Writing", time: "3 hours", layout: "SECTION A: compulsory reading comprehension passage(s). SECTION B: compulsory translation from English into Chinese characters. SECTION C: 2 scenario-based composition tasks (functional or creative), choose ONE." },
+    { no: "2", code: "P372/2", title: "Chinese: Listening and Speaking", time: "2 hours", practical: true, layout: "SECTION A: listening to recorded texts with short scenario-based items. SECTION B: speaking - 2 scenarios, choose ONE for a presentation and dialogue." }
+  ],
+  "German": [
+    { no: "1", code: "P340/1", title: "German: Reading, Translation and Writing", time: "3 hours", layout: "Written in German. Reading comprehension of an authentic text, a translation from English into German, and a choice of scenario-based writing tasks (as in the French and Latin papers)." }
+  ],
+  "Local Languages": [
+    { no: "1", code: "P360/1-P371/1", title: "Translation, Comprehension and Composition", time: "3 hours", layout: "Written in the language (Luganda P360, Leb Acoli P361, Leblango P362, Lugbarati P363, Runyankore/Rukiga P364, Lusoga P366, Ateso P367, Dhopadhola P368, Runyoro/Rutooro P369, Lumasaaba P371). Translation, a comprehension passage with questions, and a composition with a choice of scenario-based topics." },
+    { no: "2", code: "P360/2-P371/2", title: "Creation and Literary Analysis", time: "3 hours", layout: "Written in the language. Literary analysis of prescribed/oral literature and the creation of an original literary piece, with a choice of items." }
+  ],
+  "Art and Design": [
+    { no: "1", code: "P615/1", title: "Art and Design Paper 1 (Art Analysis)", time: "2 hours 30 minutes (NCDC sample: 2 hours)", layout: "Answer 2 items. SECTION A: 2 items on art from a historic period (e.g. Renaissance), answer ONE. SECTION B: 2 items critiquing contemporary art in Uganda, answer ONE. Each item: a scenario, an artwork shown as a figure (describe it in words), a task such as a write-up of not less than 600 words, and possible aspects to consider." },
+    { no: "2", code: "P615/2", title: "Art and Design Paper 2 (Art Making)", time: "Planning session 1 hour 30 minutes (30%) + Production session 3 hours (70%)", practical: true, layout: "2 scenario-based items, choose ONE: plan (research, sketches, materials) and then produce an artwork that communicates an intention to the audience." }
+  ],
+  "Music": [
+    { no: "1", code: "P620/1", title: "Music Paper 1 (Aural, Harmony, Composition and Literature)", time: "3 hours 15 minutes (aural and harmony first, a 15-minute break, then the rest)", layout: "Section 1: 1 compulsory item on Aural and Harmony. Section 2: 1 compulsory item on Music Composition. Section 3: 2 items on Music Analysis, answer ONE. Section 4: 2 items on Music Industry and Practices, answer ONE. All scenario-based." },
+    { no: "2", code: "P620/2", title: "Music Performance (Practical)", time: "1 hour 30 minutes", practical: true, layout: "3 items: sight singing/playing an eight-bar Western melody; one ethnic music performance (5-7 minutes); one Western music performance." }
+  ],
+  "Clothing and Textile": [
+    { no: "1", code: "P630/1", title: "Clothing and Textiles (Theory)", time: "3 hours", layout: `SECTION A: 1 compulsory item from Construct 1. SECTION B: 2 equally weighted items from Construct 2, answer ONE. ${SCEN}` },
+    { no: "2", code: "P630/2", title: "Clothing and Textiles (Practical)", time: "Planning 2 hours + Production 5 hours", practical: true, layout: "1 compulsory scenario-based practical item from Construct 3: planning (pattern, layout, order of work), then preparation and construction of the article. (Project work - 3 textile articles - is assessed separately.)" }
+  ],
+  "Food and Nutrition": [
+    { no: "1", code: "P640/1", title: "Food and Nutrition (Theory)", time: "3 hours", layout: `A compulsory section and a section with a choice of items (answer ONE from each part), on nutrition, meal planning for Ugandan families and groups with special needs, food science, food preservation and food safety. ${SCEN}` },
+    { no: "2", code: "P640/2", title: "Food and Nutrition (Practical)", time: "as set by UNEB (planning then cookery session)", practical: true, layout: "A scenario-based practical: plan the dishes, time plan and shopping list, then prepare, cook and serve within the time." }
+  ],
+  "Technical Drawing": [
+    { no: "1", code: "P720/1", title: "Technical Drawing Paper 1 (Geometrical Drawing)", time: "3 hours", layout: "2 compulsory scenario items, each on a separate side of the A2 drawing paper: reading and creating technical drawings, resolving forces and developing surface patterns." },
+    { no: "2", code: "P720/2", title: "Technical Drawing Paper 2 (Mechanical Construction)", time: "3 hours", layout: "2 compulsory items: one theory item (40 scores) and one drawing item (40 scores) on mechanical drafting and assembly. (Continuous assessment project: 20 scores.)" },
+    { no: "3", code: "P720/3", title: "Technical Drawing Paper 3 (Building Construction)", time: "3 hours", layout: "2 compulsory items: one theory item (40 scores) and one drawing item (40 scores) on architectural and building construction practices. (Project: 20 scores.)" }
+  ],
+  "Woodwork": [
+    { no: "1", code: "P730/1", title: "Woodwork Paper 1 (Woodwork Design and Drafting)", time: "3 hours", layout: "2 compulsory scenario items: Item 1 - working drawings on A2 drawing paper (drafting skills); Item 2 - woodworking concepts answered in the booklet (materials, joints, tools, processes, finishing, costing)." },
+    { no: "2", code: "P730/2", title: "Woodwork Practical", time: "3 hours 15 minutes", practical: true, layout: "A scenario-based practical: make a functional woodwork product to the given drawing, scored on site. (Project from S5 Term 2 to S6 Term 2 is assessed separately.)" }
+  ],
+  "Metal Work": [
+    { no: "1", code: "P740/1", title: "Metalwork Paper 1 (Metalwork Design)", time: "3 hours (NCDC sample: 3 hours 15 minutes)", layout: "One scenario with 2 items, answer all: item 1 (theory, in the answer booklet) and item 2 (drawing, on A2 drawing paper), on design innovation and analysis." },
+    { no: "2", code: "P740/2", title: "Metalwork Practical", time: "3 hours 15 minutes", practical: true, layout: "A scenario-based task to produce a functional metalwork product (70%); coursework project (30%) is assessed separately." }
+  ]
+};
+
+const UCE_PAPERS: Record<string, PaperSpec[]> = {
+  "Mathematics": [
+    { no: "1", code: "456/1", title: "Mathematics", time: "2 hours 15 minutes", layout: `One paper. 6 items, answer 4. SECTION A: 2 compulsory items. SECTION B: Part I and Part II, 2 items each, answer ONE item from each part. ${SCEN} Each item has several tasks that need working (calculations, graphs, constructions) and ends with a decision or recommendation. Graph paper and silent non-programmable calculators may be used.` }
+  ],
+  "English Language": [
+    { no: "1", code: "112/1", title: "English Language", time: "2 hours", layout: "One paper. Answer 3 items. SECTION A: 2 compulsory items (e.g. functional writing such as a speech, letter, report or article for a given audience, and a reading/summary task based on a printed text). SECTION B: about 3 items, answer ONE (an extended composition or functional piece set in a scenario). Every task names the audience, purpose and points to address." }
+  ],
+  "Chemistry": [
+    { no: "1", code: "545/1", title: "Chemistry (Theory)", time: "2 hours", layout: `6 items, answer 4. SECTION A: 2 compulsory items, answered in the spaces provided. SECTION B: Part I and Part II, 2 items each, answer ONE from each part, in the answer booklet. ${SCEN}` },
+    { no: "2", code: "545/2", title: "Chemistry (Practical)", time: "2 hours", practical: true, layout: "Scenario-based practical: the candidate is given substances (labelled e.g. FA1, FA2) and apparatus, carries out tests or an investigation, records observations/results in tables, draws conclusions and advises on the scenario. (UNEB also runs 545/3, a second 2-hour practical session.)" }
+  ],
+  "Physics": [
+    { no: "1", code: "535/1", title: "Physics (Theory)", time: "2 hours 30 minutes", layout: `7 items, answer 5. SECTION A: 3 compulsory items. SECTION B: Part I and Part II, 2 items each, answer ONE from each part. ${SCEN} Show all working.` },
+    { no: "2", code: "535/2", title: "Physics (Practical)", time: "2 hours", practical: true, layout: "Scenario-based practical: plan and carry out an experiment with the apparatus provided, record readings in a table, plot a graph, find the gradient, draw a conclusion and answer the scenario. (UNEB also runs 535/3, a second 2-hour practical session.)" }
+  ],
+  "Biology": [
+    { no: "1", code: "553/1", title: "Biology (Theory)", time: "2 hours 30 minutes", layout: `7 items, answer 5. SECTION A: 3 compulsory items. SECTION B: Part I and Part II, 2 items each, answer ONE from each part. ${SCEN}` },
+    { no: "2", code: "553/2", title: "Biology (Practical)", time: "2 hours 30 minutes", practical: true, layout: "Scenario-based practical with specimens or food samples: observe, draw and label (sharp pencil), carry out tests, record results, explain and recommend. (UNEB also runs 553/3, a second 2½-hour practical session.)" }
+  ],
+  "General Science": [
+    { no: "1", code: "500/1", title: "General Science (Physics)", time: "1 hour 30 minutes", layout: `Physics component, set in the same style as 535/1 but shorter: a compulsory Section A and a Section B with a choice. ${SCEN}` },
+    { no: "2", code: "500/2", title: "General Science (Chemistry)", time: "1 hour 30 minutes", layout: `Chemistry component in the style of 545/1, shorter. ${SCEN}` },
+    { no: "3", code: "500/3", title: "General Science (Biology)", time: "1 hour 30 minutes", layout: `Biology component in the style of 553/1, shorter. ${SCEN}` }
+  ],
+  "Geography": [
+    { no: "1", code: "273/1", title: "Geography", time: "2 hours 45 minutes", layout: `One paper. 6 items, answer 4. SECTION A: 2 compulsory items (include map/photograph/statistics skills). SECTION B: Part I and Part II, 2 items each, answer ONE from each part. ${SCEN} Candidates may use sketch maps and diagrams.` }
+  ],
+  "History": [
+    { no: "1", code: "241/1", title: "History and Political Education", time: "2 hours 15 minutes", layout: `One paper. 4 items, answer 3. SECTION A: 2 compulsory items. SECTION B: 2 items, answer ONE. ${SCEN} Tasks ask the learner to explain, compare and judge historical events and their lessons for citizenship, democracy and patriotism in Uganda today.` }
+  ],
+  "Christian Religious Education": [
+    { no: "1", code: "223/1", title: "Christian Religious Education", time: "2 hours 30 minutes", layout: `One paper. 6 items, answer 4. SECTION A: 2 compulsory items. SECTION B: Part I and Part II, 2 items each, answer ONE from each part. ${SCEN} Tasks require correct Bible references.` }
+  ],
+  "Islamic Religious Education": [
+    { no: "1", code: "225/1", title: "Islamic Religious Education", time: "2 hours 30 minutes", layout: `One paper, same layout as CRE 223/1: 6 items, answer 4. SECTION A: 2 compulsory items. SECTION B: Part I and Part II, answer ONE from each part. ${SCEN} Tasks require correct Qur'an and Hadith references.` }
+  ],
+  "Agriculture": [
+    { no: "1", code: "527/1", title: "Agriculture (Theory)", time: "2 hours 30 minutes", layout: `6 items, answer 4. SECTION A: 2 compulsory items. SECTION B: Part I and Part II, 2 items each, answer ONE from each part. ${SCEN}` },
+    { no: "2", code: "527/2", title: "Agriculture (Practical)", time: "2 hours", practical: true, layout: "Scenario-based practical with specimens (crops, soils, tools, animal products, pests): identify, observe, test and recommend actions for the farmer." }
+  ],
+  "Entrepreneurship": [
+    { no: "1", code: "845/1", title: "Entrepreneurship", time: "2 hours 30 minutes", layout: `One paper. 5 items, answer 4. SECTION A: 3 compulsory items. SECTION B: 2 items, answer ONE. ${SCEN} Include real business data (UGX figures, sales, costs, records) the learner must use, e.g. to prepare a budget, cash book, income statement or business plan.` }
+  ],
+  "ICT": [
+    { no: "1", code: "840/1", title: "Information and Communications Technology (Theory)", time: "2 hours 15 minutes", layout: `5 items, answer 3. SECTION A: 1 compulsory item. SECTION B: Part I and Part II, 2 items each, answer ONE from each part. ${SCEN}` },
+    { no: "2", code: "840/2", title: "Information and Communications Technology (Practical)", time: "2 hours 30 minutes (including printing)", practical: true, layout: "Hands-on items using word processing, spreadsheets, presentations, databases or the internet: give the exact data and the outputs to produce and print." }
+  ],
+  "Literature in English": [
+    { no: "1", code: "208/1", title: "Literature in English", time: "2 hours", layout: "One paper. A compulsory Section A (a printed extract, poem or short story with scenario-based tasks) and a Section B with a choice of items on the texts studied; answer 3 items in all." }
+  ],
+  "Kiswahili": [
+    { no: "1", code: "336/1", title: "Lugha na Fasihi ya Kiswahili, Karatasi ya 1", time: "2 hours", layout: "Written in Kiswahili. Section A compulsory items (ufahamu, matumizi ya lugha) and Section B with a choice of scenario-based writing (insha) items." },
+    { no: "2", code: "336/2", title: "Lugha na Fasihi ya Kiswahili, Karatasi ya 2", time: "2 hours", layout: "Written in Kiswahili. Literature (fasihi): extracts/poems to analyse and a choice of items on the texts studied." }
+  ],
+  "Physical Education": [
+    { no: "1", code: "555/1", title: "Physical Education (Theory)", time: "2 hours 15 minutes", layout: `A compulsory Section A and a Section B with a choice of items. ${SCEN} (555/2 Performance is a practical assessed at the school.)` }
+  ],
+  "Food and Nutrition": [
+    { no: "1", code: "662/1", title: "Nutrition and Food Technology (Theory)", time: "2 hours 30 minutes", layout: `A compulsory Section A and a Section B with a choice of items. ${SCEN} (662/2 is a practical assessed by visiting examiners.)` }
+  ],
+  "Technology and Design": [
+    { no: "1", code: "745/1", title: "Technology and Design (Theory)", time: "1 hour 30 minutes", layout: `Scenario-based items on materials, tools, processes and the design cycle; a compulsory section and a choice. ${SCEN}` },
+    { no: "2", code: "745/2", title: "Technology and Design (Design and Drawing)", time: "3 hours", practical: true, layout: "A design brief from a Ugandan scenario: research, design ideas, a chosen solution with working drawings (orthographic/pictorial), materials list and evaluation." }
+  ],
+  "Art and Design": [
+    { no: "1", code: "612/1", title: "Art History and Studio Technology (Theory)", time: "1 hour 40 minutes", layout: `Scenario-based items on art history, Ugandan and African art, artists, materials and studio processes; a compulsory section and a choice. ${SCEN}` },
+    { no: "2", code: "612/2", title: "Art Making", time: "Planning 1 hour + Production 3 hours", practical: true, layout: "A scenario brief: plan (sketches, materials) then produce the artwork." }
+  ],
+  "Performing Arts": [
+    { no: "1", code: "621/1", title: "Performing Arts: Aural, Composition and Theory", time: "2 hours 30 minutes", layout: "Aural items (described for the teacher to play), composition tasks and theory/analysis items set in scenarios; a compulsory section and a choice. (621/2 is a practical performance.)" }
+  ],
+  "French": [
+    { no: "1", code: "314/1", title: "French: Reading Comprehension and Writing", time: "1 hour 30 minutes", layout: "Written in French. Reading comprehension of an authentic text with varied question types, and a scenario-based writing task with a choice. (314/2 is an oral.)" }
+  ],
+  "German": [
+    { no: "1", code: "309/1", title: "German: Reading Comprehension and Writing", time: "1 hour 30 minutes", layout: "Written in German. Reading comprehension and a scenario-based writing task. (309/2 is speaking and listening.)" }
+  ],
+  "Latin": [
+    { no: "1", code: "301/1", title: "Latin: Comprehension, Translation and Writing", time: "2 hours 30 minutes", layout: "A Latin passage with comprehension questions, a translation, and a short writing task." }
+  ],
+  "Arabic": [
+    { no: "1", code: "337/1", title: "Arabic: Reading Comprehension and Writing", time: "2 hours", layout: "Written in Arabic. Reading comprehension and a scenario-based writing task with a choice. (337/2 is an oral.)" }
+  ],
+  "Chinese": [
+    { no: "1", code: "396/1", title: "Chinese: Reading Comprehension and Writing", time: "2 hours", layout: "Reading comprehension and a scenario-based writing task in Chinese characters. (396/2 is an oral.)" }
+  ],
+  "Ugandan Sign Language": [
+    { no: "1", code: "397/1", title: "Ugandan Sign Language: Reading Comprehension and Writing", time: "2 hours", layout: "Reading comprehension and writing items on USL and Deaf culture. (397/2 Observing and Signing is an oral.)" }
+  ],
+  "Local Languages": [
+    { no: "1", code: "305/1-395/1", title: "Local Language Paper 1", time: "2 hours", layout: "Written in the language (Leb Acoli 305, Leb Lango 315, Lugbarati 325, Luganda 335, Runyankore/Rukiga 345, Lusoga 355, Ateso 365, Dhopadhola 375, Runyoro/Rutooro 385, Lumasaaba 395): comprehension, language use and composition." },
+    { no: "2", code: "305/2-395/2", title: "Local Language Paper 2", time: "2 hours 30 minutes", layout: "Written in the language: literature and creative writing." }
+  ]
+};
+
+// Which paper did the teacher ask for? "paper 2", "P2", "paper two", "practical".
+function requestedPaper(text: string): { no: string | null; practical: boolean } {
+  const t = text.toLowerCase();
+  const m = /\b(?:paper|pp|p)\s*\.?\s*(1|2|3|one|two|three|i{1,3})\b(?!\s*(?:pupils?|class|learners?))/.exec(t);
+  const map: Record<string, string> = { "1": "1", "2": "2", "3": "3", one: "1", two: "2", three: "3", i: "1", ii: "2", iii: "3" };
+  // "P5" etc. are primary classes, not papers: only accept "p1-p3" when "paper" or "pp" is used, or a subject code like 545/2
+  const code = /\b[ps]?\d{3}\s*\/\s*([123])\b/.exec(t);
+  let no = code ? code[1] : m && (m[0].startsWith("pa") || m[0].startsWith("pp")) ? map[m[1]] : null;
+  return { no, practical: /\bpractical\b/.test(t) };
+}
+
+function paperLayout(level: "a_level" | "lower_secondary", subject: string | null, text: string): string {
+  if (!subject) return "";
+  const papers = (level === "a_level" ? UACE_PAPERS : UCE_PAPERS)[subject];
+  if (!papers) return "";
+  const want = requestedPaper(text);
+  let chosen = want.no ? papers.find((p) => p.no === want.no) : undefined;
+  if (!chosen && want.practical) chosen = papers.find((p) => p.practical);
+  if (!chosen) chosen = papers.find((p) => !p.practical) ?? papers[0];
+  const exam = level === "a_level" ? "UACE" : "UCE";
+  const list = papers.map((p) => `- ${p.code} ${p.title} (${p.time})`).join("\n");
+  return `=== OFFICIAL UNEB ${exam} PAPERS FOR ${subject.toUpperCase()} (new curriculum) ===
+${list}
+PAPER TO SET NOW: ${chosen.code} ${chosen.title}. Time: ${chosen.time}.
+LAYOUT (copy exactly: number of sections, items, which are compulsory, the choices and the time): ${chosen.layout}
+${papers.length > 1 ? `The teacher can ask for another paper by name (e.g. "${subject} paper ${papers.find((p) => p !== chosen)?.no ?? "2"}"). ` : ""}Write the paper code and title under the subject name in the header.`;
+}
+
 // ---- Examinations: official UNEB/NCDC paper formats ----
 type ExamFormat = { level: string; subject: string; kind: string; objectives: string | null; reference: string; source_title: string | null; source_url: string | null };
 const examFormatCache = new Map<string, { at: number; row: ExamFormat | null }>();
@@ -205,32 +453,38 @@ function examInstructions(classCode: string | null, subject: string | null, fmt:
 ORIGINALITY: the sample paper below shows ONLY the layout, instructions and item style. Do NOT reuse any of its scenarios, places, companies, people, data, numbers, wording or tasks. Every item must be your own new item on the chosen topics.`;
   let rules: string;
   if (classCode === "S5" || classCode === "S6") {
-    rules = `EXAM PAPER RULES - UNEB/NCDC ADVANCED SECONDARY CURRICULUM (scenario-based):
-- Copy the OFFICIAL PAPER STRUCTURE for ${subj} in the reference below: the same sections, number of items, which items are compulsory or optional ("Attempt any ONE item from ..."), item weighting and time. If the subject has several papers, set Paper 1 unless the teacher named a paper. For a short school test (weekly, topical, beginning-of-term) keep the same item style but set fewer items and state the time.
-- Start with: the literal placeholder "[SCHOOL NAME]" (never invent a school name); the assessment (e.g. END OF TERM ${["ONE", "TWO", "THREE"][termCalendar().thisTerm - 1]} EXAMINATION ${termCalendar().thisYear}); ${classCode === "S6" ? "SENIOR SIX" : "SENIOR FIVE"}; ${subj.toUpperCase()}; the paper number and title; Time; then INSTRUCTIONS TO CANDIDATES written like the sample.
-- Every item is a full scenario like the sample: 8-15 lines set in a named Ugandan community, institution or industry, with SUPPORT MATERIAL the learner must use (data tables, measurements, extracts, maps or diagrams described in words), then "Task" or "Tasks": "As a ${subj} learner, ..." with sub-tasks (a), (b), (c) ... that require analysis, calculation or interpretation where relevant, evaluation and a justified recommendation for the community.
+    const layout = paperLayout("a_level", subject, text);
+    rules = `EXAM PAPER RULES - UNEB UACE / NCDC ADVANCED SECONDARY CURRICULUM (scenario-based):
+${layout ? layout + "\n" : `- Copy the OFFICIAL PAPER STRUCTURE for ${subj} in the reference below: the same sections, number of items, which items are compulsory or optional ("Attempt any ONE item from ..."), item weighting and time. If the subject has several papers, set Paper 1 unless the teacher named a paper.\n`}- For a short school test (weekly, topical, beginning-of-term) keep the same item style and choice pattern but set fewer items and state the time. For end-of-term, mock and end-of-year papers use the full official layout and time.
+- Start with: the literal placeholder "[SCHOOL NAME]" (never invent a school name); the assessment (e.g. END OF TERM ${["ONE", "TWO", "THREE"][termCalendar().thisTerm - 1]} EXAMINATION ${termCalendar().thisYear}); ${classCode === "S6" ? "SENIOR SIX" : "SENIOR FIVE"}; ${subj.toUpperCase()}; the paper code, number and title; Time; then INSTRUCTIONS TO CANDIDATES written like UNEB's (number of items, how many to attempt, which are compulsory, "Any additional item(s) answered will not be scored", materials allowed).
+- Every theory item is a full scenario like UNEB's: 8-15 lines set in a named Ugandan community, institution or industry, with SUPPORT MATERIAL the learner must use (data tables, measurements, extracts, maps or diagrams described in words), then "Task" or "Tasks": "As a ${subj} learner, ..." with sub-tasks (a), (b), (c) ... that require analysis, calculation or interpretation where relevant, evaluation and a justified recommendation for the community.
+- Practical papers: list the apparatus/materials/specimens the candidate is given, then the scenario and numbered tasks (procedure, results table, graph or drawing, analysis, conclusion, recommendation). After END, add "CONFIDENTIAL: Requirements for the laboratory technician" with exact quantities and concentrations.
 - School exams before the syllabus is finished (e.g. Senior Five, Term 1): keep the official layout (sections, compulsory and optional items, scenario style, time) but set every item ONLY on the topics covered; if a section's construct has not been taught yet, replace it with items on covered topics and keep the same choice pattern.
-- Items integrate several topics from one construct/area, as in the sample. All data must be correct and consistent so every task can be solved.
-- A-level items are scored with an analytic rubric (Score 4 to 1), so do not put marks on sub-tasks; state in the instructions that items carry equal weight.
+- Items integrate several topics from one construct, as UNEB's do. All data must be correct and consistent so every task can be solved.
+- A-level items are scored with an analytic rubric (Score 4 to 1) unless the layout gives marks (e.g. Physics: 20 marks per item); do not put marks on sub-tasks otherwise, and state in the instructions that items carry equal weight.
 - Finish with "END". Do not include a marking guide unless the teacher asked for one.
 ${forbidden}
 ${topics}`;
   } else {
+    const layout = paperLayout("lower_secondary", subject, text);
+    const n = classCode ? Number(classCode.slice(1)) : 4;
     rules = `EXAM PAPER RULES - UNEB UCE / NCDC LOWER SECONDARY CURRICULUM (competency-based):
-- Start with: the literal placeholder "[SCHOOL NAME]" (never invent a school name); the assessment (e.g. END OF TERM ${["ONE", "TWO", "THREE"][termCalendar().thisTerm - 1]} EXAMINATION ${termCalendar().thisYear}); the class; ${subj.toUpperCase()}; Time; then INSTRUCTIONS TO CANDIDATES (sections, which items to attempt, answer in the spaces/booklet provided).
-- SECTION A - short-response items (about 5 minutes each), all compulsory: each item is a 2-4 line real-life Ugandan scenario followed by a task that makes the learner explain, apply, predict or decide, with its score, e.g. (3 scores) or (4 scores).
-- SECTION B - extended-response items (about 20 minutes each), learner attempts the number you state: each item has a **Context** (5-8 lines: who, where, what problem), **Support material** (real data, a table, an extract or a diagram described in words that the learner must use) and **Task**: "As a ${subj} learner, ..." asking for a product (written message, report, plan, letter, poster, presentation) that addresses 2-4 specific points. Score each, e.g. (10 scores).
-- Size: follow the teacher's duration; otherwise about 1 hour 30 minutes for S1-S2 (NCDC guidance) and 2 hours for S3-S4: roughly 4-6 short items plus 2-3 extended items (attempt 1-2).
-- All data must be correct.
+${layout ? layout + "\n" : `- Layout: SECTION A - compulsory scenario items answered in the spaces provided; SECTION B - Part I and Part II, 2 items each, the learner answers ONE from each part. About 6 items, answer 4. Time: 2 hours unless the teacher gives one.\n`}- ${n >= 4 || isCycleExam(text) ? "This is a Senior Four / UCE-style paper: use the full official layout and time above." : `This is a Senior ${["One", "Two", "Three"][n - 1] ?? n} school paper: keep the UCE layout above (sections, compulsory items and the choices) and its item style, but set it only on the topics taught so far. NCDC guidance for S1-S2 end-of-term papers is about 1 hour 30 minutes: you may use fewer items (e.g. 2 compulsory + 1 from each part) if the teacher asks for a shorter test.`}
+- Start with: the literal placeholder "[SCHOOL NAME]" (never invent a school name); the assessment (e.g. END OF TERM ${["ONE", "TWO", "THREE"][termCalendar().thisTerm - 1]} EXAMINATION ${termCalendar().thisYear}); the class; ${subj.toUpperCase()}; the paper code and title; Time; then INSTRUCTIONS TO CANDIDATES written like UNEB's ("This paper consists of ... items in two sections, A and B", which items are compulsory, "Answer ONE item from each part", "Any additional item(s) answered will not be scored", where to write answers).
+- Every item (Section A and B) is a scenario item: a **Context** of 5-10 lines in a named Ugandan community, school, farm or business; **Support material** the learner must use (real data, a table, an extract, a map or diagram described in words); then **Task(s)**: "As a ${subj} learner, ..." asking the learner to explain, calculate, interpret, decide and advise, often by producing something (a report, letter, speech, plan, poster, budget). Show the score for each item.
+- Practical papers: list the apparatus, materials or specimens, then the scenario and numbered tasks (procedure, observations/results table, drawing or graph, conclusion, advice). After END, add "CONFIDENTIAL: Requirements for the laboratory technician".
+- All data must be correct and consistent so every task can be solved.
 - Finish with "END". Do not include a scoring guide unless the teacher asked for one.
 ${forbidden}
 ${topics}`;
   }
   if (isCycleExam(text)) rules += `\n- This is a whole-cycle (mock/national-style) paper: draw items from all the classes listed below, not only the final year.`;
-  if (fmt) {
+  const layoutKnown = Boolean(paperLayout(classCode === "S5" || classCode === "S6" ? "a_level" : "lower_secondary", subject, ""));
+  // When the official layout is built in, the stored guideline extract only repeats it: send just the objectives.
+  if (fmt && !layoutKnown) {
     rules += `\n\n=== OFFICIAL FORMAT REFERENCE: ${fmt.source_title ?? fmt.subject}${fmt.source_url ? ` (${fmt.source_url})` : ""} ===\n(Official structure, instructions and sample item(s): follow the STRUCTURE and STYLE only. Its items are already published, so reusing them is not allowed.)\n${fmt.reference.slice(0, 4200)}`;
-    if (fmt.objectives && (classCode === "S5" || classCode === "S6")) rules += `\n\n=== ASSESSMENT OBJECTIVES FOR ${fmt.subject.toUpperCase()} ===\n${fmt.objectives.slice(0, 900)}`;
   }
+  if (fmt?.objectives && (classCode === "S5" || classCode === "S6")) rules += `\n\n=== ASSESSMENT OBJECTIVES FOR ${fmt.subject.toUpperCase()} ===\n${fmt.objectives.slice(0, 900)}`;
   return rules;
 }
 
@@ -431,7 +685,8 @@ const SUBJECT_ALIASES: Array<[RegExp, string]> = [
   [/\bperforming arts?\b/, "Performing Arts"],
   [/\bmusic\b/, "Music"],
   [/\bphysical education\b|\bp\.?e\.?\b/, "Physical Education"],
-  [/\bfoods? (and|&) nutrition\b/, "Food and Nutrition"],
+  [/\bfoods? (and|&) nutrition\b|\bnutrition (and|&) food\b/, "Food and Nutrition"],
+  [/\b(luganda|runyankore|rukiga|lusoga|ateso|acoli|acholi|leb lango|lebtango|lugbarati?|dhopadhola|runyoro|rutooro|lumasaaba|local languages?)\b/, "Local Languages"],
   [/\bclothing\b|\btextiles?\b/, "Clothing and Textile"],
   [/\btechnology (and|&) design\b/, "Technology and Design"],
   [/\btechnical drawing\b|\bt\.?d\b/, "Technical Drawing"],
@@ -456,6 +711,16 @@ function subjectForClass(subject: string | null, classCode: string | null): stri
   }
   if (subject === "Integrated Science") return "General Science";
   if (subject === "Social Studies") return "Geography";
+  if (classCode === "S5" || classCode === "S6") {
+    // A-level names: plain "maths" is Principal Mathematics, plain "ICT" is Subsidiary ICT
+    if (subject === "Mathematics") return "Principal Mathematics";
+    if (subject === "ICT") return "Subsidiary ICT";
+    if (subject === "Performing Arts") return "Music";
+    if (subject === "Technology and Design") return "Technical Drawing";
+  } else {
+    if (subject === "Principal Mathematics" || subject === "Subsidiary Mathematics") return "Mathematics";
+    if (subject === "Subsidiary ICT") return "ICT";
+  }
   if (subject === "Thematic Curriculum") return "English Language";
   return subject;
 }
