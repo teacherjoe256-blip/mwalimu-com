@@ -3,6 +3,9 @@
 //   • item pages   /resources/<title>-<uuid>       one per resource, LearningResource data
 //   • topic hubs   /resources/senior-6              everything for a class
 //                  /resources/senior-6-chemistry    everything for a class + subject
+//   • level pages  /resources/primary               everything for primary or secondary
+//                  /resources/primary-lesson-plans  one resource type at one level
+//     (the crawlable versions of the menu's /resources?level=…&category=… filter links)
 // Hubs are what rank for broad searches like "Senior 6 Chemistry" or "UACE chemistry papers".
 import {
   SITE, ORG, db, slugFor, idFromSlug, esc, oneLine, clip, niceDate, isoDate,
@@ -11,7 +14,7 @@ import {
 import { CLASSES, classInfo, classFromSlug, subjectSlug, hubPath, searchNames } from '../_lib/curriculum.js';
 
 const FIELDS = 'id,level,class_level,subject,term,resource_type,title,description,file_name,mime_type,file_size_bytes,created_at,updated_at';
-const LIST_FIELDS = 'id,class_level,subject,term,resource_type,title,description,created_at,updated_at';
+const LIST_FIELDS = 'id,level,class_level,subject,term,resource_type,title,description,created_at,updated_at';
 
 export const CATEGORY = {
   'schemes-of-work': ['Scheme of Work', 'Schemes of Work'],
@@ -22,6 +25,31 @@ export const CATEGORY = {
   other: ['Teaching Resource', 'Other'],
 };
 const TYPE_ORDER = ['tests', 'notes', 'schemes-of-work', 'lesson-plans', 'exercises', 'other'];
+
+// URL words for each resource type on the level pages, chosen to match how teachers search
+// ("primary exam papers", "secondary schemes of work"). 'other' has no page of its own.
+export const TYPE_SLUG = {
+  'schemes-of-work': 'schemes-of-work', 'lesson-plans': 'lesson-plans', notes: 'notes',
+  exercises: 'worksheets', tests: 'exam-papers',
+};
+const TYPE_TITLE = {
+  'schemes-of-work': 'Schemes of Work', 'lesson-plans': 'Lesson Plans', notes: 'Notes',
+  exercises: 'Worksheets & Exercises', tests: 'Exam Papers',
+};
+export const LEVELS = {
+  primary: { name: 'Primary', range: 'P1 to P7', classes: CLASSES.filter(c => c[0] === 'P'), exams: 'PLE' },
+  secondary: { name: 'Secondary', range: 'S1 to S6', classes: CLASSES.filter(c => c[0] === 'S'), exams: 'UCE & UACE' },
+};
+export function levelPath(level, type) {
+  return '/resources/' + level + (type ? '-' + TYPE_SLUG[type] : '');
+}
+const typeOf = r => (CATEGORY[r.resource_type] ? r.resource_type : 'other');
+const levelOf = r => {
+  const l = String(r.level || '').toLowerCase();
+  if (l === 'primary' || l === 'secondary') return l;
+  const info = classInfo(r.class_level);
+  return info ? (info.primary ? 'primary' : 'secondary') : '';
+};
 
 const FORMAT = { pdf: 'PDF', doc: 'Word', docx: 'Word', ppt: 'PowerPoint', pptx: 'PowerPoint', xls: 'Excel', xlsx: 'Excel', jpg: 'image', jpeg: 'image', png: 'image' };
 
@@ -49,6 +77,8 @@ const itemLink = x => `<li><a href="/resources/${esc(slugFor(x.title, x.id))}">$
 export async function onRequestGet({ params }) {
   const id = idFromSlug(params.slug);
   if (id) return itemPage(params.slug, id);
+  const lp = parseLevelPage(params.slug);
+  if (lp) return levelPage(params.slug, lp);
   return hubPage(params.slug);
 }
 
@@ -84,6 +114,8 @@ async function itemPage(slug, id) {
   const aka = searchNames(r.class_level, r.subject);
   const subjHub = info && r.subject ? hubPath(r.class_level, r.subject) : '';
   const classHub = info ? hubPath(r.class_level) : '';
+  const lvl = levelOf(r);
+  const typePage = lvl && TYPE_SLUG[r.resource_type] ? levelPath(lvl, r.resource_type) : '';
 
   const intro = `${r.title} is a free ${className} ${r.subject || ''} ${single.toLowerCase()} for teachers and students in Uganda` +
     `${term ? `, for ${term}` : ''}${stage ? ` (${stage})` : ''}. ` +
@@ -151,6 +183,7 @@ async function itemPage(slug, id) {
       <a class="btn" href="${esc(downloadHref)}" rel="nofollow">Download free ↓</a>
       ${subjHub ? `<a class="btn secondary" href="${esc(subjHub)}">All ${esc(className)} ${esc(r.subject)} resources</a>` : ''}
       ${classHub ? `<a class="btn secondary" href="${esc(classHub)}">All ${esc(className)} resources</a>` : ''}
+      ${typePage ? `<a class="btn secondary" href="${esc(typePage)}">All ${esc(LEVELS[lvl].name.toLowerCase())} ${esc(TYPE_TITLE[r.resource_type].toLowerCase())}</a>` : ''}
     </div>
   </aside>
 </div>
@@ -222,7 +255,9 @@ async function hubPage(slug) {
 
   const sections = types.map(t => {
     const list = items.filter(r => (CATEGORY[r.resource_type] ? r.resource_type : 'other') === t);
-    return `<h2>${esc(topic)} ${esc(typeName(t))}</h2><ul class="related">${list.map(itemLink).join('')}</ul>`;
+    const lvl = info.primary ? 'primary' : 'secondary';
+    const more = TYPE_SLUG[t] ? `<p class="small"><a href="${esc(levelPath(lvl, t))}">All ${esc(LEVELS[lvl].name.toLowerCase())} ${esc(TYPE_TITLE[t].toLowerCase())} →</a></p>` : '';
+    return `<h2>${esc(topic)} ${esc(typeName(t))}</h2><ul class="related">${list.map(itemLink).join('')}</ul>${more}`;
   }).join('');
 
   const subjectLinks = subjectsInClass.filter(s => s !== subject).map(s => {
@@ -269,6 +304,130 @@ async function hubPage(slug) {
 
   const crumbs = [['/', 'Home'], ['/resources', 'Resources'], [hubPath(info.code), info.long]];
   if (subject) crumbs.push([path, `${info.long} ${subject}`]);
+
+  return htmlResponse(page({
+    title, description: clip(intro), path, section: '/resources', crumbs, ld, ogType: 'website',
+    noindex: items.length === 0,
+    body,
+  }));
+}
+
+/* ---------------- Level pages ---------------- */
+
+function parseLevelPage(slug) {
+  const m = String(slug || '').toLowerCase().match(/^(primary|secondary)(?:-([a-z-]+))?$/);
+  if (!m) return null;
+  if (!m[2]) return { level: m[1], type: '' };
+  const type = Object.keys(TYPE_SLUG).find(t => TYPE_SLUG[t] === m[2]);
+  return type ? { level: m[1], type } : null;
+}
+
+async function levelPage(slug, { level, type }) {
+  const path = levelPath(level, type);
+  if (slug !== path.slice(11)) return redirect(path);
+
+  let rows;
+  try {
+    rows = await db('resources', `select=${LIST_FIELDS}&is_published=eq.true&order=created_at.desc&limit=3000`);
+  } catch (e) {
+    return errorPage('/resources');
+  }
+
+  const L = LEVELS[level];
+  const other = level === 'primary' ? 'secondary' : 'primary';
+  const atLevel = rows.filter(r => levelOf(r) === level);
+  const items = type ? atLevel.filter(r => typeOf(r) === type) : atLevel;
+  const typeTitle = type ? TYPE_TITLE[type] : 'Teaching Resources';
+  const topic = `${L.name} ${typeTitle}`;
+  const classesWith = L.classes.filter(c => items.some(r => classInfo(r.class_level)?.code === c));
+  const subjects = [...new Set(items.map(r => r.subject).filter(Boolean))].sort();
+  const newest = items.reduce((m, r) => (r.updated_at || r.created_at) > m ? (r.updated_at || r.created_at) : m, '');
+  const count = n => `${n} ${n === 1 ? 'resource' : 'resources'}`;
+  const libraryHref = `/resources?level=${encodeURIComponent(L.name)}${type ? '&category=' + encodeURIComponent(CATEGORY[type][1]) : ''}`;
+
+  const title = type
+    ? `${topic} for ${L.range}${type === 'tests' ? ` (${L.exams})` : ''} | Free Download Uganda`
+    : `${L.name} School Teaching Resources – ${L.range} | Free Download Uganda`;
+  const intro = items.length
+    ? `Free ${L.name.toLowerCase()} ${typeTitle.toLowerCase()} for teachers in Uganda, ${L.range}${type === 'tests' ? `, including ${L.exams} preparation` : ''}. ` +
+      `${count(items.length)} so far${subjects.length ? ` across ${subjects.length === 1 ? subjects[0] : subjects.length + ' subjects'}` : ''}` +
+      `${classesWith.length ? ` for ${classesWith.join(', ')}` : ''}. New materials are added regularly. Download any of them free after signing in.`
+    : `${topic} are being added to Mwalimu.site. Check back soon, or browse other resources below.`;
+
+  // List everything grouped by class (level/type pages) or by type (the level page itself).
+  const CAP = 40;
+  const listOf = (list, moreHref, moreLabel) =>
+    `<ul class="related">${list.slice(0, CAP).map(itemLink).join('')}</ul>` +
+    (list.length > CAP && moreHref ? `<p class="small"><a href="${esc(moreHref)}">${esc(moreLabel)} (${list.length}) →</a></p>` : '');
+
+  let sections = '';
+  if (type) {
+    for (const c of L.classes) {
+      const list = items.filter(r => classInfo(r.class_level)?.code === c);
+      if (!list.length) continue;
+      const ci = classInfo(c);
+      sections += `<h2>${esc(ci.long)} ${esc(typeTitle)}${ci.exam && type === 'tests' ? ' (' + esc(ci.exam) + ')' : ''}</h2>` +
+        listOf(list, hubPath(c), `All ${ci.long} resources`) +
+        (list.length <= CAP ? `<p class="small"><a href="${esc(hubPath(c))}">All ${esc(ci.long)} resources →</a></p>` : '');
+    }
+    const rest = items.filter(r => !classInfo(r.class_level));
+    if (rest.length) sections += `<h2>Other ${esc(L.name.toLowerCase())} ${esc(typeTitle.toLowerCase())}</h2>` + listOf(rest);
+  } else {
+    for (const t of TYPE_ORDER) {
+      const list = items.filter(r => typeOf(r) === t);
+      if (!list.length) continue;
+      const href = TYPE_SLUG[t] ? levelPath(level, t) : '';
+      sections += `<h2>${esc(L.name)} ${esc(TYPE_SLUG[t] ? TYPE_TITLE[t] : typeName(t))}</h2>` +
+        listOf(list, href, `All ${L.name.toLowerCase()} ${(TYPE_TITLE[t] || '').toLowerCase()}`) +
+        (href && list.length <= CAP ? `<p class="small"><a href="${esc(href)}">All ${esc(L.name.toLowerCase())} ${esc(TYPE_TITLE[t].toLowerCase())} →</a></p>` : '');
+    }
+  }
+
+  const link = (href, label, small) => `<li><a href="${esc(href)}">${esc(label)}${small ? `<small>${esc(small)}</small>` : ''}</a></li>`;
+  const classLinks = L.classes.map(c => {
+    const n = atLevel.filter(r => classInfo(r.class_level)?.code === c).length;
+    return n ? link(hubPath(c), `${classInfo(c).long} resources`, count(n)) : '';
+  }).join('');
+  const typeLinks = Object.keys(TYPE_SLUG).filter(t => t !== type).map(t => {
+    const n = atLevel.filter(r => typeOf(r) === t).length;
+    return n ? link(levelPath(level, t), `${L.name} ${TYPE_TITLE[t]}`, count(n)) : '';
+  }).join('');
+  const otherN = rows.filter(r => levelOf(r) === other && (!type || typeOf(r) === type)).length;
+  const otherLink = otherN ? link(levelPath(other, type), `${LEVELS[other].name} ${typeTitle}`, count(otherN)) : '';
+
+  const ld = [{
+    '@type': 'CollectionPage',
+    name: topic,
+    description: clip(intro),
+    url: SITE + path,
+    about: { '@type': 'Thing', name: `${topic} (Uganda)` },
+    educationalLevel: `${L.name} school (${L.range})`,
+    dateModified: isoDate(newest),
+    publisher: ORG,
+    mainEntity: {
+      '@type': 'ItemList',
+      numberOfItems: items.length,
+      itemListElement: items.slice(0, 100).map((r, i) => ({ '@type': 'ListItem', position: i + 1, url: `${SITE}/resources/${slugFor(r.title, r.id)}`, name: r.title })),
+    },
+  }];
+
+  const body = `
+<div class="item" style="grid-template-columns:1fr">
+  <section class="card">
+    <span class="eyebrow">${esc(L.name)} · ${esc(L.range)} · Uganda</span>
+    <h1>${esc(topic)}</h1>
+    <p class="lede">${esc(intro)}</p>
+    <a class="btn" style="max-width:380px" href="${esc(libraryHref)}" rel="nofollow">Search and filter in the library →</a>
+    ${!type && typeLinks ? `<h2>Browse by type</h2><ul class="related">${typeLinks}</ul>` : ''}
+    ${classLinks ? `<h2>Browse by class</h2><ul class="related">${classLinks}</ul>` : ''}
+    ${sections}
+    ${type && typeLinks ? `<h2>More ${esc(L.name.toLowerCase())} resources</h2><ul class="related">${typeLinks}</ul>` : ''}
+    ${otherLink ? `<h2>${esc(LEVELS[other].name)} level</h2><ul class="related">${otherLink}</ul>` : ''}
+  </section>
+</div>`;
+
+  const crumbs = [['/', 'Home'], ['/resources', 'Resources'], [levelPath(level), L.name]];
+  if (type) crumbs.push([path, topic]);
 
   return htmlResponse(page({
     title, description: clip(intro), path, section: '/resources', crumbs, ld, ogType: 'website',
