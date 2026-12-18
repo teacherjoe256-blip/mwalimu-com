@@ -1,6 +1,7 @@
 // Resource files (PDFs, Word documents…) for mwalimu.site, kept in Cloudflare R2.
 //
-//   GET    /api/files?path=<file_path>  download, for any signed-in user (Supabase session token)
+//   GET    /api/files?path=<file_path>  download, for any signed-in user (Supabase session token),
+//                                        or R2 only for the bot's key (used by the seo-engine function)
 //   PUT    /api/files?path=<file_path>  upload   (admin session, or the Telegram bot's key)
 //   DELETE /api/files?path=<file_path>  delete   (admin session, or the Telegram bot's key)
 //
@@ -46,6 +47,15 @@ async function canWrite(request, env) {
 }
 
 async function download(path, request, env) {
+  if (await isBot(request, env)) {
+    // Server-side reads (the SEO engine): R2 only; it reads older files from Supabase Storage itself.
+    const obj = await env.FILES.get(path);
+    if (!obj) return json({ error: 'The file could not be found.' }, 404);
+    const headers = new Headers({ 'Cache-Control': 'private, no-store' });
+    obj.writeHttpMetadata(headers);
+    headers.set('Content-Length', String(obj.size));
+    return new Response(obj.body, { headers });
+  }
   const token = bearer(request);
   const user = await userFor(token);
   if (!user) return json({ error: 'Please sign in to download resources.' }, 401);
