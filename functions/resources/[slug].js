@@ -63,6 +63,58 @@ function sizeLabel(bytes) {
   return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
 }
 
+/* ---------- Clean titles ---------- */
+
+// Phone numbers and long ID numbers that come in with uploaded file names.
+const PHONE = /(?:\+?256[\s-]?|\b0)7\d{2}[\s-]?\d{3}[\s-]?\d{3}\b|\b\d{9,}\b/g;
+const ACRONYMS = new Set(['uace', 'uce', 'ple', 'uneb', 'ncdc', 'bot', 'mot', 'eot', 'cre', 'ire', 'sst', 'ict', 'gp', 'pe', 're', 'mtc', 'jjeb', 'utec', 'wakissha', 'wakisha', 'ug', 'ii', 'iii', 'iv']);
+const EXAMS = new Set(['uace', 'uce', 'ple', 'uneb', 'ncdc']);
+const SMALL = new Set(['a', 'an', 'and', 'of', 'for', 'in', 'on', 'the', 'to', 'by', 'at', 'with', 'or']);
+
+// "biology paper 1 UACE Mock 2026 0751341896" → "Biology Paper 1 UACE Mock 2026".
+// Only all-lowercase words are re-cased, so titles someone typed carefully are kept as they are.
+export function cleanTitle(title) {
+  const raw = oneLine(title);
+  let t = raw.replace(/\.(pdf|docx?|pptx?|xlsx?)$/i, '').replace(PHONE, ' ').replace(/[_]+/g, ' ')
+    .replace(/\s*\(\d\)\s*$/, '').replace(/\s{2,}/g, ' ').replace(/^[\s\-–.,:;]+|[\s\-–.,:;(]+$/g, '').replace(/\(\s*\)/g, '').trim();
+  if (!t) return raw;
+  t = t.split(' ').map((w, i) => {
+    if (EXAMS.has(w.toLowerCase())) return w.toUpperCase();
+    if (w !== w.toLowerCase() || !/[a-z]/.test(w)) return w;
+    if (ACRONYMS.has(w)) return w.toUpperCase();
+    if (/^[ps]\d$/.test(w)) return w.toUpperCase();
+    if (i > 0 && SMALL.has(w)) return w;
+    return w.charAt(0).toUpperCase() + w.slice(1);
+  }).join(' ');
+  return t;
+}
+
+// The Telegram uploader fills in "Tests and examinations for Senior 6 Biology." when no
+// description is given. That says nothing the page doesn't already say, so treat it as empty.
+function isBoilerplate(desc) {
+  return !desc || /^[A-Za-z ,&/]+ for (Primary|Senior|P\d|S\d)[^.]*\.?$/i.test(desc) && desc.length < 90;
+}
+
+// Facts that can be read off the title itself, e.g. "Paper 1", "Mock", "2026", "Marking guide".
+function titleFacts(title) {
+  const t = ' ' + String(title || '').toLowerCase().replace(/[_\-]+/g, ' ') + ' ';
+  const facts = [];
+  const paper = t.match(/\b(?:paper|pp|p)\s?([1-6])\b/) && /paper|\bpp?\s?[1-6]\b/.test(t) ? t.match(/\b(?:paper|pp|p)\s?([1-6])\b/)
+    : t.match(/\b(?:bio|biology|chem|chemistry|phy|physics|math|maths|mathematics|mtc|ict|geog|geography|hist|history|econ|economics|ent|entrep|gp|agric|lit|cre|ire|eng|english)\s?([1-6])\b/);
+  if (paper) facts.push(['Paper', 'Paper ' + paper[1]]);
+  const kinds = [
+    [/\bmocks?\b/, 'Mock examination'], [/\bseminar\b/, 'Seminar paper'], [/holiday (package|work)|\bholiday\b/, 'Holiday package'],
+    [/beginning of term|\bbot\b|\bb\.o\.t\b/, 'Beginning of term test'], [/mid ?term|\bmot\b|\bm\.o\.t\b/, 'Mid-term test'],
+    [/end of (term|year)|\beot\b|\be\.o\.t\b/, 'End of term exam'], [/past paper|\buneb\b/, 'UNEB past paper'],
+    [/revision|\brevise\b/, 'Revision questions'], [/pre ?mock/, 'Pre-mock examination'], [/resource ?set|\bsets?\b/, 'Exam set'],
+  ];
+  for (const [re, label] of kinds) if (re.test(t)) { facts.push(['Exam type', label]); break; }
+  const year = t.match(/\b(20[1-3]\d)\b/);
+  if (year) facts.push(['Year', year[1]]);
+  if (/marking guide|marking scheme|scoring guide|answers|\bguide\b|solutions/.test(t)) facts.push(['Answers', 'Includes a marking guide or answers']);
+  return facts;
+}
+
 // "Senior 6 Chemistry UACE Exam Paper – Term 2"
 export function resourceHeading(r) {
   const [single] = CATEGORY[r.resource_type] || CATEGORY.other;
@@ -72,7 +124,7 @@ export function resourceHeading(r) {
 }
 
 const typeName = t => (CATEGORY[t] || CATEGORY.other)[1];
-const itemLink = x => `<li><a href="/resources/${esc(slugFor(x.title, x.id))}">${esc(x.title)}<small>${esc(resourceHeading(x))}</small></a></li>`;
+const itemLink = x => `<li><a href="/resources/${esc(slugFor(x.title, x.id))}">${esc(cleanTitle(x.title))}<small>${esc(resourceHeading(x))}</small></a></li>`;
 
 export async function onRequestGet({ params }) {
   const id = idFromSlug(params.slug);
@@ -106,7 +158,11 @@ async function itemPage(slug, id) {
   const format = FORMAT[ext] || (ext ? ext.toUpperCase() : 'file');
   const size = sizeLabel(r.file_size_bytes);
   const heading = resourceHeading(r);
-  const userDesc = oneLine(r.description);
+  const name = cleanTitle(r.title);
+  const rawDesc = oneLine(r.description);
+  const userDesc = isBoilerplate(rawDesc) ? '' : rawDesc;
+  const tf = titleFacts(r.title);
+  const tfOf = k => (tf.find(f => f[0] === k) || [])[1] || '';
   // Hide phone numbers that sometimes appear in uploaded file names.
   const fileName = oneLine(r.file_name).replace(/(?:\+?256[\s-]?|\b0)7\d{2}[\s-]?\d{3}[\s-]?\d{3}\b|\b\d{10,}\b/g, '').replace(/\s+(\.\w+)$/, '$1').replace(/\s{2,}/g, ' ').trim();
   const className = info ? info.long : (r.class_level || level);
@@ -117,9 +173,30 @@ async function itemPage(slug, id) {
   const lvl = levelOf(r);
   const typePage = lvl && TYPE_SLUG[r.resource_type] ? levelPath(lvl, r.resource_type) : '';
 
-  const intro = `${r.title} is a free ${className} ${r.subject || ''} ${single.toLowerCase()} for teachers and students in Uganda` +
+  const intro = `${name} is a free ${className} ${r.subject || ''} ${single.toLowerCase()} for teachers and students in Uganda` +
     `${term ? `, for ${term}` : ''}${stage ? ` (${stage})` : ''}. ` +
     `Download it as a ${format} file${size ? ` (${size})` : ''} after a free sign-in on Mwalimu.site.`;
+
+  // A short, specific summary built only from what is known about this file.
+  const kind = r.resource_type === 'tests' ? tfOf('Exam type') : '', paperNo = tfOf('Paper'), year = tfOf('Year'), answers = tfOf('Answers');
+  const aboutBits = [];
+  if (r.resource_type === 'tests' && (kind || paperNo || year)) {
+    aboutBits.push(`This is ${kind ? 'a ' + kind.toLowerCase() : 'an exam paper'}${paperNo ? ` (${paperNo})` : ''}` +
+      ` for ${className} ${r.subject || ''}${year ? `, set in ${year}` : ''}${term ? `, ${term}` : ''}.`);
+  } else {
+    aboutBits.push(`${single} for ${className} ${r.subject || ''}${term ? `, ${term}` : ''}, shared by teachers on Mwalimu.site.`);
+  }
+  if (r.resource_type === 'tests') {
+    aboutBits.push(info?.exam
+      ? `It follows the ${info.exam} (${info.examLong}) format, so learners can practise the kind of questions they will meet in UNEB ${info.exam} ${r.subject || ''}.`
+      : `Use it to check learners' understanding of the ${className} ${r.subject || ''} syllabus before end-of-term exams.`);
+  } else if (r.resource_type === 'schemes-of-work') {
+    aboutBits.push(`It sets out the ${className} ${r.subject || ''} topics week by week for the term.`);
+  } else if (r.resource_type === 'notes') {
+    aboutBits.push(`Teachers can use it to prepare lessons and learners can use it for revision.`);
+  }
+  aboutBits.push(answers ? 'The file name indicates that a marking guide or answers are included.' : (r.resource_type === 'tests' ? 'Check the file for a marking guide; not every paper includes one.' : ''));
+  const about = userDesc || aboutBits.filter(Boolean).join(' ').replace(/\s+/g, ' ').replace(/ ([,.])/g, '$1');
 
   const score = x => (x.class_level === r.class_level ? 2 : 0) + (x.subject === r.subject ? 3 : 0) + (x.resource_type === r.resource_type ? 1 : 0);
   const relevant = related.map(x => ({ x, s: score(x) })).filter(o => o.s > 0).sort((a, b) => b.s - a.s).slice(0, 8).map(o => o.x);
@@ -127,9 +204,9 @@ async function itemPage(slug, id) {
   const ld = [{
     '@type': 'LearningResource',
     '@id': SITE + canonical + '#resource',
-    name: r.title,
+    name,
     alternateName: heading,
-    description: userDesc ? `${userDesc}. ${intro}` : intro,
+    description: `${about} ${intro}`,
     url: SITE + canonical,
     keywords: aka.join(', ') || undefined,
     learningResourceType: single,
@@ -152,7 +229,7 @@ async function itemPage(slug, id) {
 
   const facts = [
     ['Class', info ? `${info.long} (${info.code}) · ${info.stage}` : level], ['Subject', r.subject], ['Term', term],
-    ['Resource type', single], info?.exam ? ['Exam', `${info.exam} – ${info.examLong}`] : ['', ''],
+    ['Resource type', single], ...(r.resource_type === 'tests' ? tf.filter(f => f[0] !== 'Answers') : []), info?.exam ? ['Exam', `${info.exam} – ${info.examLong}`] : ['', ''],
     ['File', `${format}${size ? ' · ' + size : ''}`], ['File name', fileName], ['Added', niceDate(r.created_at)],
   ].filter(([k, v]) => k && v);
 
@@ -166,14 +243,14 @@ async function itemPage(slug, id) {
 <div class="item">
   <article class="card">
     <span class="eyebrow">${esc(className)} ${esc(r.subject || '')} · ${esc(plural)}</span>
-    <h1>${esc(r.title)}</h1>
+    <h1>${esc(name)}</h1>
     <p class="lede"><strong>${esc(heading)}</strong></p>
     <p>${esc(intro)}</p>
     <ul class="chips">${[className, r.subject, info?.exam, term, single].filter(Boolean).map(c => `<li>${esc(c)}</li>`).join('')}</ul>
-    ${userDesc ? `<h2>About this resource</h2><p>${esc(userDesc)}</p>` : ''}
+    <h2>About this resource</h2><p>${esc(about)}</p>
     <h2>Who it is for</h2>
     <p>${esc(className)} ${esc(r.subject || '')} teachers and students in Ugandan ${esc(level.toLowerCase())} schools. Use it for ${esc(useFor)}${term ? ` in ${esc(term)}` : ''}.</p>
-    ${aka.length ? `<p class="small">Also listed under: ${esc(aka.join(' · '))}.</p>` : ''}
+    ${aka.length > 1 ? `<p class="small">Also known as ${esc(aka.filter(n => !r.subject || n.endsWith(r.subject)).slice(1, 5).join(', '))}.</p>` : ''}
     <h2>How to download</h2>
     <p>Press <strong>Download</strong>, sign in or create a free Mwalimu.site account, and the ${esc(format)} file downloads straight to your phone or computer.</p>
   </article>
@@ -192,10 +269,12 @@ ${relevant.length ? `<section class="card" style="margin-bottom:40px"><h2 style=
   const crumbs = [['/', 'Home'], ['/resources', 'Resources']];
   if (classHub) crumbs.push([classHub, className]);
   if (subjHub) crumbs.push([subjHub, `${className} ${r.subject}`]);
-  crumbs.push([canonical, r.title]);
+  crumbs.push([canonical, name]);
 
   return htmlResponse(page({
-    title: `${r.title} – ${heading} | Free Download`,
+    title: name.toLowerCase().includes(String(r.subject || '').toLowerCase()) && r.subject
+      ? `${name} – ${className}${info?.exam ? ' ' + info.exam : ''} | Free Download`
+      : `${name} – ${heading} | Free Download`,
     description: clip(intro),
     path: canonical,
     section: '/resources',
@@ -283,7 +362,7 @@ async function hubPage(slug) {
     mainEntity: {
       '@type': 'ItemList',
       numberOfItems: items.length,
-      itemListElement: items.slice(0, 100).map((r, i) => ({ '@type': 'ListItem', position: i + 1, url: `${SITE}/resources/${slugFor(r.title, r.id)}`, name: r.title })),
+      itemListElement: items.slice(0, 100).map((r, i) => ({ '@type': 'ListItem', position: i + 1, url: `${SITE}/resources/${slugFor(r.title, r.id)}`, name: cleanTitle(r.title) })),
     },
   }];
 
@@ -293,7 +372,7 @@ async function hubPage(slug) {
     <span class="eyebrow">${esc(info.stage)}${info.exam ? ' · ' + esc(info.exam) : ''} · Uganda</span>
     <h1>${esc(topic)} resources</h1>
     <p class="lede">${esc(intro)}</p>
-    ${aka.length ? `<p class="small">Also searched as: ${esc(aka.join(' · '))}.</p>` : ''}
+    ${aka.length > 1 ? `<p class="small">Also searched as: ${esc(aka.filter(n => !subject || n.endsWith(subject)).slice(1).join(' · '))}.</p>` : ''}
     ${!subject && subjectsInClass.length ? `<h2>Subjects</h2><ul class="related">${subjectLinks}</ul>` : ''}
     ${sections}
     ${subject && subjectLinks ? `<h2>Other ${esc(info.long)} subjects</h2><ul class="related">${subjectLinks}</ul>` : ''}
@@ -407,7 +486,7 @@ async function levelPage(slug, { level, type }) {
     mainEntity: {
       '@type': 'ItemList',
       numberOfItems: items.length,
-      itemListElement: items.slice(0, 100).map((r, i) => ({ '@type': 'ListItem', position: i + 1, url: `${SITE}/resources/${slugFor(r.title, r.id)}`, name: r.title })),
+      itemListElement: items.slice(0, 100).map((r, i) => ({ '@type': 'ListItem', position: i + 1, url: `${SITE}/resources/${slugFor(r.title, r.id)}`, name: cleanTitle(r.title) })),
     },
   }];
 
