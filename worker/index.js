@@ -5,12 +5,14 @@ import { onRequestGet as resourcePage } from '../functions/resources/[slug].js';
 import { onRequestGet as updatePage } from '../functions/updates/[slug].js';
 import { onRequestGet as sitemap } from '../functions/sitemap.xml.js';
 import { onRequestGet as oldUpdateLink } from '../functions/updates/index.js';
+import { handleFiles } from './files.js';
 
 const PAGES = { jobs: jobPage, resources: resourcePage, updates: updatePage };
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === '/api/files') return handleFiles(request, env);
     if (request.method === 'GET' || request.method === 'HEAD') {
       if (url.pathname === '/sitemap.xml') return sitemap();
       // Old shared links /updates?article=<id> and /updates.html?article=<id> → the article's own page.
