@@ -678,15 +678,15 @@
         </article>
         <article class="feature-card carousel-slide searchable">
           <img src="https://www.unicef.org/uganda/sites/unicef.org.uganda/files/styles/open_graph_image/public/UNI775695.JPG.jpeg?itok=EvbNsJKy" alt="Books and study materials">
-          <div class="feature-content"><span class="tag">Mwalimu updates · Education news</span><h2>What teachers should know this term.</h2><p>Stay informed with useful updates and ideas that matter in the classroom.</p><a class="feature-cta mw-read-more" href="/updates?article=update-1" data-update-id="update-1">Read more</a></div>
+          <div class="feature-content"><span class="tag">Mwalimu updates · Education news</span><h2>What teachers should know this term.</h2><p>Stay informed with useful updates and ideas that matter in the classroom.</p><a class="feature-cta mw-read-more" href="/updates" data-update-id="update-1">Read more</a></div>
         </article>
         <article class="feature-card carousel-slide searchable">
           <img src="https://sdgs.un.org/sites/default/files/partnerships/353cf6c5992b8b5829e45ac577c44032africa%20-%20ug%20-%20teacher%20noreen.jpg" alt="Students learning together">
-          <div class="feature-content"><span class="tag">Mwalimu updates · Teaching & learning</span><h2>Make every lesson more engaging.</h2><p>Discover practical approaches you can adapt for learners in your own classroom.</p><a class="feature-cta mw-read-more" href="/updates?article=update-2" data-update-id="update-2">Read more</a></div>
+          <div class="feature-content"><span class="tag">Mwalimu updates · Teaching & learning</span><h2>Make every lesson more engaging.</h2><p>Discover practical approaches you can adapt for learners in your own classroom.</p><a class="feature-cta mw-read-more" href="/updates" data-update-id="update-2">Read more</a></div>
         </article>
         <article class="feature-card carousel-slide searchable">
           <img src="https://back.avsi.org/uploads/AVSI_uganda-6.jpg" alt="University students on campus">
-          <div class="feature-content"><span class="tag">Mwalimu updates · Opportunities</span><h2>New opportunities for educators.</h2><p>Keep an eye on opportunities that can help you take your next professional step.</p><a class="feature-cta mw-read-more" href="/updates?article=update-3" data-update-id="update-3">Read more</a></div>
+          <div class="feature-content"><span class="tag">Mwalimu updates · Opportunities</span><h2>New opportunities for educators.</h2><p>Keep an eye on opportunities that can help you take your next professional step.</p><a class="feature-cta mw-read-more" href="/updates" data-update-id="update-3">Read more</a></div>
         </article>
       </div>
       <div class="carousel-dots" aria-label="Choose a featured story"></div>
@@ -954,7 +954,7 @@
           const employer = job.employer || job.source_name || 'Education employer';
           const summary = job.summary || [job.school_level,job.subjects,job.location].filter(Boolean).join(' · ') || 'View the full vacancy for requirements and application details.';
           const meta = [job.location,job.employment_type,dateLabel(job.deadline)].filter(Boolean).map(x=>'<span>'+escapeText(x)+'</span>').join('');
-          return '<article class="homepage-job-card"><h3>'+escapeText(job.title || 'Teaching opportunity')+'</h3><p class="job-employer">'+escapeText(employer)+'</p><p class="job-summary">'+escapeText(summary)+'</p>'+(meta?'<div class="job-meta">'+meta+'</div>':'')+'<a class="job-explore" href="/jobs?job='+encodeURIComponent(job.id)+'">Explore More <span>→</span></a></article>';
+          return '<article class="homepage-job-card"><h3>'+escapeText(job.title || 'Teaching opportunity')+'</h3><p class="job-employer">'+escapeText(employer)+'</p><p class="job-summary">'+escapeText(summary)+'</p>'+(meta?'<div class="job-meta">'+meta+'</div>':'')+'<a class="job-explore" href="'+escapeText(window.mwItemUrl ? window.mwItemUrl('jobs', job.title, job.id) : '/jobs?job='+encodeURIComponent(job.id))+'">Explore More <span>→</span></a></article>';
         }).join('');
         dots.innerHTML = jobs.map((_,i)=>'<button type="button" aria-label="Show job '+(i+1)+'" class="'+(i===current?'is-active':'')+'" data-job-dot="'+i+'"></button>').join('');
         dots.querySelectorAll('[data-job-dot]').forEach(button=>button.addEventListener('click',()=>{go(Number(button.dataset.jobDot));restart();}));
