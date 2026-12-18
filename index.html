@@ -896,11 +896,11 @@
         <a class="all-resources-link" href="/resources" id="allResourcesLink">Browse all teaching resources →</a>
         <button class="sub-toggle" aria-expanded="false">Primary <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"></path></svg></button>
         <div class="sub-links" hidden>
-          <a href="/resources?level=Primary&category=Schemes%20of%20Work" data-resource-level="Primary" data-resource-category="Schemes of Work">Schemes of Work</a><a href="/resources?level=Primary&category=Lesson%20Plans" data-resource-level="Primary" data-resource-category="Lesson Plans">Lesson Plans</a><a href="/resources?level=Primary&category=Notes%20%26%20Learning%20Materials" data-resource-level="Primary" data-resource-category="Notes & Learning Materials">Notes & Learning Materials</a><a href="/resources?level=Primary&category=Exercises%20%26%20Worksheets" data-resource-level="Primary" data-resource-category="Exercises & Worksheets">Exercises & Worksheets</a><a href="/resources?level=Primary&category=Tests%20%26%20Examinations" data-resource-level="Primary" data-resource-category="Tests & Examinations">Tests & Examinations</a>
+          <a href="/resources/primary-schemes-of-work" data-resource-level="Primary" data-resource-category="Schemes of Work">Schemes of Work</a><a href="/resources/primary-lesson-plans" data-resource-level="Primary" data-resource-category="Lesson Plans">Lesson Plans</a><a href="/resources/primary-notes" data-resource-level="Primary" data-resource-category="Notes & Learning Materials">Notes & Learning Materials</a><a href="/resources/primary-worksheets" data-resource-level="Primary" data-resource-category="Exercises & Worksheets">Exercises & Worksheets</a><a href="/resources/primary-exam-papers" data-resource-level="Primary" data-resource-category="Tests & Examinations">Tests & Examinations</a>
         </div>
         <button class="sub-toggle" aria-expanded="false">Secondary <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"></path></svg></button>
         <div class="sub-links" hidden>
-          <a href="/resources?level=Secondary&category=Schemes%20of%20Work" data-resource-level="Secondary" data-resource-category="Schemes of Work">Schemes of Work</a><a href="/resources?level=Secondary&category=Lesson%20Plans" data-resource-level="Secondary" data-resource-category="Lesson Plans">Lesson Plans</a><a href="/resources?level=Secondary&category=Notes%20%26%20Learning%20Materials" data-resource-level="Secondary" data-resource-category="Notes & Learning Materials">Notes & Learning Materials</a><a href="/resources?level=Secondary&category=Exercises%20%26%20Worksheets" data-resource-level="Secondary" data-resource-category="Exercises & Worksheets">Exercises & Worksheets</a><a href="/resources?level=Secondary&category=Tests%20%26%20Examinations" data-resource-level="Secondary" data-resource-category="Tests & Examinations">Tests & Examinations</a>
+          <a href="/resources/secondary-schemes-of-work" data-resource-level="Secondary" data-resource-category="Schemes of Work">Schemes of Work</a><a href="/resources/secondary-lesson-plans" data-resource-level="Secondary" data-resource-category="Lesson Plans">Lesson Plans</a><a href="/resources/secondary-notes" data-resource-level="Secondary" data-resource-category="Notes & Learning Materials">Notes & Learning Materials</a><a href="/resources/secondary-worksheets" data-resource-level="Secondary" data-resource-category="Exercises & Worksheets">Exercises & Worksheets</a><a href="/resources/secondary-exam-papers" data-resource-level="Secondary" data-resource-category="Tests & Examinations">Tests & Examinations</a>
         </div>
       </div>
       <div class="nav-row"><a href="/ai">Mwalimu AI</a></div>
@@ -1320,10 +1320,11 @@
           return;
         }
         window.MwalimuWatermark?.preload();
-        const { data, error } = await supabaseClient.storage.from('mwalimu-resources').createSignedUrl(activeResource.file_path, 120);
-        if (error) throw error;
-        const response = await fetch(data.signedUrl);
-        if (!response.ok) throw new Error('The file could not be downloaded. Please try again.');
+        // Files are served by the site's own /api/files endpoint (Cloudflare R2) for signed-in users.
+        const response = await fetch('/api/files?path=' + encodeURIComponent(activeResource.file_path), {
+          headers: { Authorization: 'Bearer ' + sessionData.session.access_token }
+        });
+        if (!response.ok) throw new Error((await response.json().catch(() => null))?.error || 'The file could not be downloaded. Please try again.');
         // PDFs get the "Downloaded from: mwalimu.site" badge on every page; other files are unchanged.
         const originalBlob = await response.blob();
         const blob = window.MwalimuWatermark ? await window.MwalimuWatermark.watermarkDownload(originalBlob) : originalBlob;
@@ -1452,5 +1453,6 @@
 <script src="/mwalimu-slug.js"></script>
 <script src="/mwalimu-public-content.js"></script>
 <script src="/mwalimu-motion.js" defer></script>
+<script src="/mwalimu-analytics.js" defer></script>
 </body>
 </html>

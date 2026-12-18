@@ -6,6 +6,14 @@
   "assets": {
     "directory": ".",
     "binding": "ASSETS",
-    "run_worker_first": ["/", "/index.html", "/resources", "/resources.html", "/jobs", "/jobs.html", "/updates", "/updates.html", "/academy", "/ai", "/community", "/about", "/contact", "/jobs/*", "/resources/*", "/updates/*", "/sitemap.xml"]
+    // The Worker runs first on these paths so the SEO autopilot (worker/seo.js) can apply title tests
+    // and the "New on Mwalimu.site" block, and so /api/files (worker/files.js) reaches the Worker.
+    "run_worker_first": ["/api/files", "/", "/index.html", "/resources", "/resources.html", "/jobs", "/jobs.html", "/updates", "/updates.html", "/academy", "/ai", "/community", "/about", "/contact", "/jobs/*", "/resources/*", "/updates/*", "/sitemap.xml"]
+  },
+  // Resource files (PDFs, Word documents…) live in this R2 bucket; see worker/files.js.
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "mwalimu-resources" }],
+  "vars": {
+    // SHA-256 of the Telegram bot's upload key (the key itself is the Supabase secret MWALIMU_FILES_KEY).
+    "FILES_KEY_SHA256": "7e74b952d338db7654d08e6603aa2f1ee1a8f6c43ee835d23ab4ee77d6dbaac4"
   }
 }

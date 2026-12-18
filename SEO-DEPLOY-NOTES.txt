@@ -114,5 +114,7 @@ Runs by itself. The only manual job is uploading files (the admin "SEO autopilot
 - Admin dashboard → menu → "SEO autopilot": weekly numbers, upload wishlist, health, experiments, indexing.
 - Secrets used: INDEXING_CRON_SECRET, GOOGLE_SERVICE_ACCOUNT_JSON, CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN,
   GEMINI_API_KEY (optional), SUPABASE_SERVICE_ROLE_KEY.
+  Since files moved to Cloudflare R2 (18 Dec 2026) it also uses MWALIMU_FILES_KEY (already set for the Telegram bot)
+  to read new files through mwalimu.site/api/files; redeploy seo-engine after this change is live.
 - Manual run of one task (SQL editor): select net.http_post(url := '…/functions/v1/seo-engine', headers := …,
   body := '{"task":"health"}'::jsonb, timeout_milliseconds := 150000);

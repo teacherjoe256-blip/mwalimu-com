@@ -15,7 +15,8 @@
 //   report    weekly   summary for the admin dashboard → seo_reports; resubmits the sitemap
 //
 // Secrets: GOOGLE_SERVICE_ACCOUNT_JSON (Search Console owner), INDEXING_CRON_SECRET, and for writing:
-// CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN (Workers AI, same as Mwalimu AI) with GEMINI_API_KEY as fallback.
+// CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN (Workers AI, same as Mwalimu AI) with GEMINI_API_KEY as fallback,
+// and MWALIMU_FILES_KEY to read files kept in Cloudflare R2.
 
 const SITE = 'https://mwalimu.site';
 const PROPERTY = 'sc-domain:mwalimu.site';
@@ -383,12 +384,19 @@ Give 2 or 3 faq items. STRICT: every topic, question and statement must come fro
   c.out = { ...c.out, pending: todo.length - processed, enriched: ok, failed };
 }
 
+// Files uploaded before 18 Dec 2026 are in Supabase Storage; newer ones are in Cloudflare R2, read through
+// mwalimu.site/api/files with the same key the Telegram bot uses (secret MWALIMU_FILES_KEY).
 async function storageDownload(path: string): Promise<Uint8Array> {
   const key = env('SUPABASE_SERVICE_ROLE_KEY');
   const res = await fetch(`${env('SUPABASE_URL')}/storage/v1/object/${BUCKET}/${path.split('/').map(encodeURIComponent).join('/')}`,
     { headers: { apikey: key, Authorization: `Bearer ${key}` } });
-  if (!res.ok) throw new Error('storage ' + res.status);
-  return new Uint8Array(await res.arrayBuffer());
+  if (res.ok) return new Uint8Array(await res.arrayBuffer());
+  await res.body?.cancel();
+  const filesKey = env('MWALIMU_FILES_KEY');
+  if (!filesKey) throw new Error('storage ' + res.status);
+  const r2 = await fetch(`${SITE}/api/files?path=${encodeURIComponent(path)}`, { headers: { 'X-Files-Key': filesKey } });
+  if (!r2.ok) throw new Error(`storage ${res.status}, r2 ${r2.status}`);
+  return new Uint8Array(await r2.arrayBuffer());
 }
 
 /* ---------- hubs: intros for class & subject pages → hub_seo ---------- */
