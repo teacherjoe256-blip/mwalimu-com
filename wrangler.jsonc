@@ -6,6 +6,12 @@
   "assets": {
     "directory": ".",
     "binding": "ASSETS",
-    "run_worker_first": ["/jobs/*", "/resources/*", "/updates", "/updates.html", "/updates/*", "/sitemap.xml"]
+    "run_worker_first": ["/api/files", "/jobs/*", "/resources/*", "/updates", "/updates.html", "/updates/*", "/sitemap.xml"]
+  },
+  // Resource files (PDFs, Word documents…) live in this R2 bucket; see worker/files.js.
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "mwalimu-resources" }],
+  "vars": {
+    // SHA-256 of the Telegram bot's upload key (the key itself is the Supabase secret MWALIMU_FILES_KEY).
+    "FILES_KEY_SHA256": "7e74b952d338db7654d08e6603aa2f1ee1a8f6c43ee835d23ab4ee77d6dbaac4"
   }
 }

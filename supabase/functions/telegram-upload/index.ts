@@ -9,8 +9,10 @@
 // Secrets (Supabase > Edge Functions > Secrets):
 //   TELEGRAM_BOT_TOKEN    token from @BotFather
 //   TELEGRAM_ALLOWED_IDS  comma-separated Telegram user IDs (and channel IDs) allowed to upload
+//   MWALIMU_FILES_KEY     key for saving files to Cloudflare R2 through mwalimu.site/api/files
 
-const BUCKET = "mwalimu-resources";
+const BUCKET = "mwalimu-resources"; // old Supabase Storage bucket, only for deleting files saved before the move to R2
+const FILES_API = "https://mwalimu.site/api/files"; // Cloudflare R2, through the website (worker/files.js)
 const MAX_BYTES = 20 * 1024 * 1024; // Telegram bots can download files up to 20 MB
 const EXT_MIME: Record<string, string> = {
   pdf: "application/pdf",
@@ -212,6 +214,7 @@ const env = (k: string) => (typeof Deno !== "undefined" ? Deno.env.get(k) || "" 
 const SB_URL = () => env("SUPABASE_URL");
 const SB_KEY = () => env("SUPABASE_SERVICE_ROLE_KEY");
 const TOKEN = () => env("TELEGRAM_BOT_TOKEN");
+const FILES_KEY = () => env("MWALIMU_FILES_KEY");
 const ALLOWED = () => new Set(env("TELEGRAM_ALLOWED_IDS").split(/[\s,]+/).filter(Boolean));
 
 const isOwner = (id: unknown) => id != null && ALLOWED().has(String(id));
@@ -370,9 +373,9 @@ async function storeFile(row: Row): Promise<{ path: string; size: number; mime: 
   const ext = ((row.file_name || "").split(".").pop() || "pdf").toLowerCase();
   const mime = EXT_MIME[ext] || row.mime_type || "application/octet-stream";
   const path = `${row.details.level}/${row.details.classLevel}/${crypto.randomUUID()}.${ext}`;
-  const up = await fetch(`${SB_URL()}/storage/v1/object/${BUCKET}/${path}`, {
-    method: "POST",
-    headers: { apikey: SB_KEY(), Authorization: `Bearer ${SB_KEY()}`, "Content-Type": mime, "x-upsert": "false" },
+  const up = await fetch(`${FILES_API}?path=${encodeURIComponent(path)}`, {
+    method: "PUT",
+    headers: { "X-Files-Key": FILES_KEY(), "Content-Type": mime },
     body: bytes,
   });
   if (!up.ok) throw new Error(`Storage upload failed: ${(await up.text()).slice(0, 200)}`);
@@ -585,6 +588,7 @@ async function onCallback(cb: any) {
       if (row.resource_id) {
         const [res] = await rest(`resources?id=eq.${row.resource_id}&select=file_path`);
         if (res?.file_path) {
+          await fetch(`${FILES_API}?path=${encodeURIComponent(res.file_path)}`, { method: "DELETE", headers: { "X-Files-Key": FILES_KEY() } });
           await fetch(`${SB_URL()}/storage/v1/object/${BUCKET}`, {
             method: "DELETE",
             headers: { apikey: SB_KEY(), Authorization: `Bearer ${SB_KEY()}`, "Content-Type": "application/json" },

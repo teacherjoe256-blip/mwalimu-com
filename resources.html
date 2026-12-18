@@ -1252,10 +1252,11 @@
           return;
         }
         window.MwalimuWatermark?.preload();
-        const { data, error } = await supabaseClient.storage.from('mwalimu-resources').createSignedUrl(activeResource.file_path, 120);
-        if (error) throw error;
-        const response = await fetch(data.signedUrl);
-        if (!response.ok) throw new Error('The file could not be downloaded. Please try again.');
+        // Files are served by the site's own /api/files endpoint (Cloudflare R2) for signed-in users.
+        const response = await fetch('/api/files?path=' + encodeURIComponent(activeResource.file_path), {
+          headers: { Authorization: 'Bearer ' + sessionData.session.access_token }
+        });
+        if (!response.ok) throw new Error((await response.json().catch(() => null))?.error || 'The file could not be downloaded. Please try again.');
         // PDFs get the "Downloaded from: mwalimu.site" badge on every page; other files are unchanged.
         const originalBlob = await response.blob();
         const blob = window.MwalimuWatermark ? await window.MwalimuWatermark.watermarkDownload(originalBlob) : originalBlob;
