@@ -6,13 +6,14 @@ import { onRequestGet as updatePage } from '../functions/updates/[slug].js';
 import { onRequestGet as sitemap } from '../functions/sitemap.xml.js';
 import { onRequestGet as oldUpdateLink } from '../functions/updates/index.js';
 import { applySeo } from './seo.js';
+import { addListings } from './listings.js';
 import { handleFiles } from './files.js';
 
 const PAGES = { jobs: jobPage, resources: resourcePage, updates: updatePage };
 
 export default {
   async fetch(request, env) {
-    return applySeo(request, await route(request, env));
+    return applySeo(request, await addListings(request, await route(request, env)));
   }
 };
 
