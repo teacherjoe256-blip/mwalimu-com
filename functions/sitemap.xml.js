@@ -2,7 +2,7 @@
 // is listed (and every closed or removed one drops out) without editing any file.
 import { SITE, db, slugFor, kampalaToday, isoDate } from './_lib/site.js';
 import { classInfo, hubPath } from './_lib/curriculum.js';
-import { TYPE_SLUG, levelPath } from './resources/[slug].js';
+import { TYPE_SLUG, levelPath, stagePages } from './resources/[slug].js';
 
 const STATIC_PAGES = ['/', '/resources', '/jobs', '/updates', '/academy', '/ai', '/community', '/about', '/contact', '/privacy', '/terms'];
 
@@ -49,6 +49,8 @@ export async function onRequestGet() {
         if (path && (hubs.get(path) || '') < mod) hubs.set(path, mod);
       }
     }
+    // Stage pages (/resources/a-level-biology-notes) with enough resources.
+    for (const p of stagePages(resources)) hubs.set(p.path, isoDate(p.newest) || '');
     for (const [path, mod] of hubs) urls.push(entry(path, mod));
     add('/updates', updates);
   } catch (e) {
