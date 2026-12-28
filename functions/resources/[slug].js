@@ -147,13 +147,16 @@ export function resourceHeading(r) {
   return parts + (r.term ? ` – ${termLabel(r.term)}` : '');
 }
 
+// Some AI-written summaries start with a stray colon.
+const tidy = t => String(t || '').replace(/^[\s:]+/, '');
+
 // "What's inside" block from the SEO engine's reading of the file.
 function insideHtml(seo) {
   if (!seo?.summary) return '';
   const topics = (seo.topics || []).filter(Boolean);
   const qs = (seo.sample_questions || []).filter(Boolean);
   const faq = (seo.faq || []).filter(f => f && f.q && f.a);
-  return `<h2>What's inside</h2><p>${esc(seo.summary)}</p>` +
+  return `<h2>What's inside</h2><p>${esc(tidy(seo.summary))}</p>` +
     (topics.length ? `<h2>Topics covered</h2><ul class="chips">${topics.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '') +
     (qs.length ? `<h2>Sample questions</h2><ol>${qs.map(q => `<li>${esc(q)}</li>`).join('')}</ol>` : '') +
     (faq.length ? `<h2>Questions teachers ask</h2>${faq.map(f => `<h3 style="font-size:16px;margin:16px 0 4px;color:#183729">${esc(f.q)}</h3><p>${esc(f.a)}</p>`).join('')}` : '');
@@ -248,7 +251,7 @@ async function itemPage(slug, id) {
     '@id': SITE + canonical + '#resource',
     name,
     alternateName: heading,
-    description: seo?.summary || `${about} ${intro}`,
+    description: tidy(seo?.summary) || `${about} ${intro}`,
     url: SITE + canonical,
     keywords: [...aka, ...(seo?.topics || [])].join(', ') || undefined,
     learningResourceType: single,
@@ -319,7 +322,7 @@ ${relevant.length ? `<section class="card" style="margin-bottom:40px"><h2 style=
     title: name.toLowerCase().includes(String(r.subject || '').toLowerCase()) && r.subject
       ? `${name} – ${className}${info?.exam ? ' ' + info.exam : ''} | Free Download`
       : `${name} – ${heading} | Free Download`,
-    description: clip(seo?.summary || intro),
+    description: clip(tidy(seo?.summary) || intro),
     path: canonical,
     section: '/resources',
     crumbs,
@@ -620,7 +623,7 @@ async function stagePage(rawSlug) {
 
   const card = r => {
     const s = seoBy.get(r.id);
-    return `<li><a href="/resources/${esc(slugFor(r.title, r.id))}">${esc(cleanTitle(r.title))}<small>${esc(resourceHeading(r))}</small>${s?.summary ? `<small>${esc(clip(s.summary, 200))}</small>` : ''}</a></li>`;
+    return `<li><a href="/resources/${esc(slugFor(r.title, r.id))}">${esc(cleanTitle(r.title))}<small>${esc(resourceHeading(r))}</small>${s?.summary ? `<small>${esc(clip(tidy(s.summary), 200))}</small>` : ''}</a></li>`;
   };
   const listed = new Set(stagePages(rows).map(p => p.path));
   // The subject page previews each type and links to its full page; type pages list everything by class.
