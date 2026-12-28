@@ -239,6 +239,28 @@ function pageMeta(html: string) {
 type Ctx = { started: number; out: Record<string, unknown> };
 const timeLeft = (c: Ctx) => TIME_BUDGET_MS - (Date.now() - c.started);
 
+/* ---------- Search Console headline numbers ---------- */
+// Google leaves rare searches out of any request that asks for the query, to protect searchers'
+// privacy, so adding up seo_search_daily gives far less than Search Console shows. Totals therefore
+// come from requests without the query.
+type Totals = { clicks: number; impressions: number; position: number | null };
+export function sumDays(rows: any[], from: string, to: string): Totals {
+  const d = rows.filter(r => r.keys[0] >= from && r.keys[0] <= to);
+  const clicks = d.reduce((s, r) => s + r.clicks, 0), impressions = d.reduce((s, r) => s + r.impressions, 0);
+  return { clicks, impressions, position: impressions ? +(d.reduce((s, r) => s + r.position * r.impressions, 0) / impressions).toFixed(1) : null };
+}
+async function searchRows(startDate: string, endDate: string, dimension: 'date' | 'page'): Promise<any[]> {
+  const body = await gsc('/searchAnalytics/query', { method: 'POST', body: JSON.stringify({
+    startDate, endDate, dimensions: [dimension], rowLimit: 25000, dataState: 'all' }) });
+  return body.rows || [];
+}
+async function googleTotals() {
+  const end = dayStr(1);
+  const rows = await searchRows(dayStr(90), end, 'date');
+  return { end, updated: new Date().toISOString(),
+    last7: sumDays(rows, dayStr(7), end), prev7: sumDays(rows, dayStr(14), dayStr(8)), last90: sumDays(rows, dayStr(90), end) };
+}
+
 /* ---------- collect: Search Console → seo_search_daily ---------- */
 async function collect(c: Ctx) {
   const [latest] = await select('seo_search_daily?select=date&order=date.desc&limit=1');
@@ -260,6 +282,9 @@ async function collect(c: Ctx) {
     startRow += 25000;
   }
   c.out.rows = total; c.out.range = [start, end];
+  // Refresh the dashboard's headline numbers every day, not only when the weekly report is written.
+  const [last] = await select('seo_reports?select=week_start,report&order=week_start.desc&limit=1');
+  if (last) await patch('seo_reports', `week_start=eq.${last.week_start}`, { report: { ...last.report, google: await googleTotals() } });
 }
 
 /* ---------- inspect: URL Inspection → seo_url_status, boosting ---------- */
@@ -641,11 +666,10 @@ async function health(c: Ctx) {
 /* ---------- report: weekly summary → seo_reports ---------- */
 async function report(c: Ctx) {
   const end = dayStr(2), start = dayStr(8), pEnd = dayStr(9), pStart = dayStr(15);
-  const [qNow, pNow, pPrev] = await Promise.all([agg(start, end, 'query'), agg(start, end, 'page'), agg(pStart, pEnd, 'page')]);
-  const sum = (rows: Agg[]) => {
-    const clicks = rows.reduce((s, r) => s + r.clicks, 0), impressions = rows.reduce((s, r) => s + r.impressions, 0);
-    return { clicks, impressions, position: impressions ? +(rows.reduce((s, r) => s + r.avg_position * r.impressions, 0) / impressions).toFixed(1) : null };
-  };
+  const byPage = async (from: string, to: string): Promise<Agg[]> => (await searchRows(from, to, 'page'))
+    .map(r => ({ key: r.keys[0], clicks: r.clicks, impressions: r.impressions, avg_position: r.position }));
+  const [qNow, pNow, pPrev, days, google] = await Promise.all([
+    agg(start, end, 'query'), byPage(start, end), byPage(pStart, pEnd), searchRows(pStart, end, 'date'), googleTotals()]);
   const top = (rows: Agg[], key: 'query' | 'page', n = 10) => rows
     .map(r => ({ [key]: r.key, clicks: r.clicks, impressions: r.impressions, position: +r.avg_position.toFixed(1) }))
     .sort((a: any, b: any) => b.clicks - a.clicks || b.impressions - a.impressions).slice(0, n);
@@ -666,7 +690,8 @@ async function report(c: Ctx) {
 
   const r = {
     period: { start, end },
-    totals: { thisWeek: sum(pNow), lastWeek: sum(pPrev) },
+    totals: { thisWeek: sumDays(days, start, end), lastWeek: sumDays(days, pStart, pEnd) },
+    google,
     topQueries: top(qNow, 'query', 15),
     topPages: top(pNow, 'page', 10),
     rising: movers.slice(0, 5), falling: movers.slice(-5).reverse().filter(m => m.change < 0),

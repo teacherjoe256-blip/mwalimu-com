@@ -534,13 +534,14 @@ async function loadSeo(force){
    q("seo_url_status",t=>t.select("indexed,boosted,coverage_state").eq("in_sitemap",true).limit(5000)),
    q("seo_runs",t=>t.select("task,started_at,status,details").order("started_at",{ascending:false}).limit(12)),
   ]);
-  const rep=reports[0]?.report||{};const tw=rep.totals?.thisWeek||{},lw=rep.totals?.lastWeek||{};
+  const rep=reports[0]?.report||{};const g=rep.google||{},tw=g.last7||rep.totals?.thisWeek||{},lw=g.prev7||rep.totals?.lastWeek||{},q3=g.last90;
   const delta=(a,b)=>b?`<small class="${a>=b?"up":"down"}">${a>=b?"▲":"▼"} ${Math.abs(Math.round((a-b)/b*100))}% vs previous week</small>`:`<small>first week of data</small>`;
   const indexed=status.filter(x=>x.indexed).length,boosted=status.filter(x=>x.boosted).length;
   $("seoCards").innerHTML=`
    <article class="seo-card"><span>Google clicks (7 days)</span><strong>${tw.clicks??0}</strong>${delta(tw.clicks||0,lw.clicks||0)}</article>
-   <article class="seo-card"><span>Times shown in Google</span><strong>${tw.impressions??0}</strong>${delta(tw.impressions||0,lw.impressions||0)}</article>
-   <article class="seo-card"><span>Average position</span><strong>${tw.position??"–"}</strong><small>lower is better</small></article>
+   <article class="seo-card"><span>Times shown in Google (7 days)</span><strong>${tw.impressions??0}</strong>${delta(tw.impressions||0,lw.impressions||0)}</article>
+   <article class="seo-card"><span>Average position</span><strong>${tw.position??"–"}</strong><small>last 7 days · lower is better</small></article>
+   ${q3?`<article class="seo-card"><span>Google, last 3 months</span><strong>${q3.clicks} clicks</strong><small>${q3.impressions} times shown · position ${q3.position??"–"}</small></article>`:""}
    <article class="seo-card"><span>Pages indexed</span><strong>${indexed} / ${status.length}</strong><small>${boosted} being boosted</small></article>
    <article class="seo-card"><span>Files described by AI</span><strong>${rep.enrichedThisWeek??0}</strong><small>this week</small></article>`;
   $("seoWishlist").innerHTML=seoRows(wish,w=>`<div class="seo-row"><div><b>${seoEsc(w.topic)}</b><small>${seoEsc((w.example_queries||[]).slice(0,3).join(" · "))}</small></div><span class="num">${w.impressions} searches</span></div>`,"No gaps found yet — this fills up as Google sends more searches.");
@@ -553,7 +554,7 @@ async function loadSeo(force){
   const reasons={};status.filter(x=>!x.indexed&&x.coverage_state).forEach(x=>reasons[x.coverage_state]=(reasons[x.coverage_state]||0)+1);
   $("seoIndexing").innerHTML=seoRows(Object.entries(reasons).sort((a,b)=>b[1]-a[1]),([k,v])=>`<div class="seo-row"><div><b>${seoEsc(k)}</b></div><span class="num">${v} pages</span></div>`,"Pages are still being checked.");
   $("seoRuns").innerHTML=seoRows(runs,r=>`<div class="seo-row"><div><b>${seoEsc(r.task)}</b><small>${seoWhen(r.started_at)}${r.details?.lastError||r.details?.error?" · "+seoEsc(String(r.details.lastError||r.details.error).slice(0,120)):""}</small></div><span class="seo-pill ${r.status==="ok"?"":"bad"}">${seoEsc(r.status||"running")}</span></div>`,"The autopilot has not run yet.");
-  setStatus("seoStatus",reports[0]?`Weekly report for the week of ${reports[0].week_start}.`:"The first weekly report arrives on Monday.");
+  setStatus("seoStatus",reports[0]?`Weekly report for the week of ${reports[0].week_start}.${g.updated?` Google numbers updated ${seoWhen(g.updated)}.`:""} The searches list is shorter than the totals because Google hides rare searches.`:"The first weekly report arrives on Monday.");
  }catch(e){seoLoaded=0;setStatus("seoStatus","Could not load SEO data: "+(e.message||e),true)}
 }
 $("seoRefresh").addEventListener("click",()=>loadSeo(true));
