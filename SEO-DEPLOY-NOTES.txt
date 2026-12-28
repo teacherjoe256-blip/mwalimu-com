@@ -126,3 +126,8 @@ O-LEVEL & A-LEVEL SUBJECT PAGES (28 DEC 2026)
   sitemap and the site's link lists once it has 3 resources (STAGE_MIN in functions/_lib/curriculum.js);
   below that it is noindex.
 - Linked from the homepage, /resources, the class/subject pages and each resource page.
+
+DASHBOARD GOOGLE NUMBERS (28 DEC 2026)
+- Clicks, impressions and position on the "SEO autopilot" view now come from Search Console's own totals
+  and refresh daily. Before, they were added up per search, and Google leaves rare searches out of that list.
+- Needs seo-engine redeployed.
