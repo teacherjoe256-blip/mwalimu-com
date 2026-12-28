@@ -118,3 +118,11 @@ Runs by itself. The only manual job is uploading files (the admin "SEO autopilot
   to read new files through mwalimu.site/api/files; redeploy seo-engine after this change is live.
 - Manual run of one task (SQL editor): select net.http_post(url := '…/functions/v1/seo-engine', headers := …,
   body := '{"task":"health"}'::jsonb, timeout_milliseconds := 150000);
+
+O-LEVEL & A-LEVEL SUBJECT PAGES (28 DEC 2026)
+- /resources/a-level-biology, /resources/a-level-biology-notes, /resources/o-level-chemistry-exam-papers …
+  target searches by stage ("a level biology notes"). A-Level = S5–S6, O-Level = S1–S4.
+- Built live from published resources, with topics and summaries from resource_seo. A page enters the
+  sitemap and the site's link lists once it has 3 resources (STAGE_MIN in functions/_lib/curriculum.js);
+  below that it is noindex.
+- Linked from the homepage, /resources, the class/subject pages and each resource page.

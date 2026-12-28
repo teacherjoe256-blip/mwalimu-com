@@ -4,13 +4,15 @@
 // The Worker now adds plain HTML links when it serves these pages:
 //   • /resources: every class and class + subject page with counts, the level/type pages,
 //                 and the newest resources
+//   • /:          the biggest O-Level and A-Level subject pages (/resources/a-level-biology-notes…),
+//                 because the homepage is the page Google visits most
 //   • /jobs:      the open vacancies, placed in #jobGrid where the JavaScript list later
 //                 replaces them, so visitors see the same interactive list as before
 // Data is cached for 5 minutes per Worker instance; if Supabase is unreachable the page is
 // served unchanged.
 import { db, esc, slugFor, kampalaToday, niceDate } from '../functions/_lib/site.js';
 import { CLASSES, classInfo, hubPath } from '../functions/_lib/curriculum.js';
-import { cleanTitle, CATEGORY, TYPE_SLUG, levelPath } from '../functions/resources/[slug].js';
+import { cleanTitle, CATEGORY, TYPE_SLUG, levelPath, stagePages } from '../functions/resources/[slug].js';
 
 const TTL_MS = 5 * 60 * 1000;
 const cache = new Map();
@@ -66,6 +68,8 @@ export function resourcesBlock(rows) {
     return `<div class="mw-dir-row"><a class="mw-dir-class" href="${esc(hubPath(code))}">${esc(info.long)}${info.exam ? ' · ' + esc(info.exam) : ''} <small>${count(inClass.length)}</small></a>${subjectLinks}</div>`;
   }).join('');
 
+  const stageLinks = stagePages(rows).map(p => `<a href="${esc(p.path)}">${esc(p.label)} <small>${p.count}</small></a>`).join('');
+
   const latest = rows.slice(0, 30).map(r => {
     const info = classInfo(r.class_level);
     const meta = [info?.long || r.class_level, r.subject, (CATEGORY[r.resource_type] || CATEGORY.other)[0]].filter(Boolean).join(' · ');
@@ -74,10 +78,21 @@ export function resourcesBlock(rows) {
 
   return `<section class="mw-dir wrap" aria-label="All teaching resources by class and subject">
 <h2>Resources by type</h2><div class="mw-dir-row">${typeLinks}</div>
+${stageLinks ? `<h2>O-Level and A-Level subjects</h2><div class="mw-dir-row">${stageLinks}</div>` : ''}
 <h2>Resources by class and subject</h2>${classRows}
 <h2>Newest resources</h2><ul class="mw-dir-latest">${latest}</ul>
 </section>
 <style>.mw-dir{margin:10px auto 40px;padding:22px;border:1px solid #e5e7df;border-radius:20px;background:#fffdf7;box-sizing:border-box}.mw-dir h2{margin:22px 0 12px;font-size:20px;color:#183729}.mw-dir h2:first-child{margin-top:0}.mw-dir-row{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}.mw-dir-row a{padding:7px 12px;border-radius:999px;background:#eef5ef;color:#183729;text-decoration:none;font-size:13px;font-weight:650}.mw-dir-row a:hover{background:#dcebe1}.mw-dir-row a.mw-dir-class{background:#244c3b;color:#fff;font-weight:800}.mw-dir-row small{opacity:.7;font-weight:600}.mw-dir-latest{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px}.mw-dir-latest a{display:block;padding:10px 14px;border-radius:12px;background:#f4f7f2;color:#183729;text-decoration:none;font-weight:650;font-size:14px}.mw-dir-latest a:hover{background:#dcebe1}.mw-dir-latest small{display:block;font-size:12px;font-weight:600;color:#6b7a71}</style>`;
+}
+
+// Homepage: notes pages first (what learners search for most), then the largest others.
+export function homeBlock(rows) {
+  if (!rows?.length) return '';
+  const pages = stagePages(rows);
+  const picked = [...pages.filter(p => p.type === 'notes'), ...pages.filter(p => p.type !== 'notes')].slice(0, 24);
+  if (!picked.length) return '';
+  return `<section class="mw-pop" aria-label="Popular notes and exam papers"><div class="mw-pop-in"><h2>Notes and exam papers by subject</h2><ul>${picked.map(p => `<li><a href="${esc(p.path)}">${esc(p.label)}<small>${count(p.count)}</small></a></li>`).join('')}</ul></div></section>
+<style>.mw-pop{background:#fffdf7;border-top:1px solid #e5e7df;padding:30px 0}.mw-pop-in{width:min(1160px,calc(100% - 32px));margin:0 auto}.mw-pop h2{margin:0 0 14px;font-size:20px;color:#183729}.mw-pop ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px}.mw-pop a{display:block;padding:10px 14px;border-radius:12px;background:#eef5ef;color:#183729;text-decoration:none;font-weight:650;font-size:14px}.mw-pop a:hover{background:#dcebe1}.mw-pop small{display:block;font-size:12px;font-weight:600;color:#5c6b63}</style>`;
 }
 
 async function loadResources() {
@@ -109,6 +124,15 @@ export async function addListings(request, response) {
   const type = response.headers.get('Content-Type') || '';
   if (request.method !== 'GET' || response.status !== 200 || !type.includes('text/html')) return response;
   const path = new URL(request.url).pathname.replace(/\.html$/, '').replace(/\/$/, '');
+
+  if (path === '' || path === '/index') {
+    const block = homeBlock(await loadResources());
+    if (!block) return response;
+    let placed = false;
+    return new HTMLRewriter()
+      .on('footer', { element(e) { if (!placed) { e.before(block, { html: true }); placed = true; } } })
+      .transform(response);
+  }
 
   if (path === '/resources') {
     const block = resourcesBlock(await loadResources());

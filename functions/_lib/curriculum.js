@@ -67,3 +67,18 @@ export function searchNames(cls, subject) {
   }
   return [...names].map(x => x.trim());
 }
+
+// O-Level (S1–S4) and A-Level (S5–S6) subject pages: /resources/a-level-biology,
+// /resources/a-level-biology-notes. Most people search by stage ("a level biology notes"), not class.
+export const STAGES = {
+  'a-level': { slug: 'a-level', name: 'A-Level', classes: ['S5', 'S6'], range: 'S5 & S6', long: 'Senior 5 and Senior 6', exam: 'UACE' },
+  'o-level': { slug: 'o-level', name: 'O-Level', classes: ['S1', 'S2', 'S3', 'S4'], range: 'S1–S4', long: 'Senior 1 to Senior 4', exam: 'UCE' },
+};
+
+// Pages with fewer resources than this are too thin for search: they work, but are noindex and unlisted.
+export const STAGE_MIN = 3;
+
+export function stageOf(cls) {
+  const i = classInfo(cls);
+  return !i || i.primary ? null : STAGES[i.n >= 5 ? 'a-level' : 'o-level'];
+}

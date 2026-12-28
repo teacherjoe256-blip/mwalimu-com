@@ -5,13 +5,15 @@
 //                  /resources/senior-6-chemistry    everything for a class + subject
 //   • level pages  /resources/primary               everything for primary or secondary
 //                  /resources/primary-lesson-plans  one resource type at one level
-//     (the crawlable versions of the menu's /resources?level=…&category=… filter links)
+//   • stage pages  /resources/a-level-biology        a subject across S5–S6 (or S1–S4)
+//                  /resources/a-level-biology-notes  one resource type in that subject
+//     (level pages are the crawlable versions of the menu's /resources?level=…&category=… filter links)
 // Hubs are what rank for broad searches like "Senior 6 Chemistry" or "UACE chemistry papers".
 import {
   SITE, ORG, db, slugFor, idFromSlug, esc, oneLine, clip, niceDate, isoDate,
   page, htmlResponse, redirect, notFound, errorPage,
 } from '../_lib/site.js';
-import { CLASSES, classInfo, classFromSlug, subjectSlug, hubPath, searchNames } from '../_lib/curriculum.js';
+import { CLASSES, STAGES, STAGE_MIN, stageOf, classInfo, classFromSlug, subjectSlug, hubPath, searchNames } from '../_lib/curriculum.js';
 
 const FIELDS = 'id,level,class_level,subject,term,resource_type,title,description,file_name,mime_type,file_size_bytes,created_at,updated_at';
 const LIST_FIELDS = 'id,level,class_level,subject,term,resource_type,title,description,created_at,updated_at';
@@ -42,6 +44,28 @@ export const LEVELS = {
 };
 export function levelPath(level, type) {
   return '/resources/' + level + (type ? '-' + TYPE_SLUG[type] : '');
+}
+export function stagePath(stage, subject, type) {
+  return `/resources/${stage.slug}-${subjectSlug(subject)}${type ? '-' + TYPE_SLUG[type] : ''}`;
+}
+// Every stage page with enough resources to be worth indexing, biggest first. `type` is '' on subject pages.
+export function stagePages(rows) {
+  const pages = new Map();
+  for (const r of rows) {
+    const stage = stageOf(r.class_level);
+    if (!stage || !r.subject) continue;
+    for (const type of ['', ...(TYPE_SLUG[r.resource_type] ? [r.resource_type] : [])]) {
+      const path = stagePath(stage, r.subject, type);
+      const p = pages.get(path) || { path, stage, subject: r.subject, type, count: 0, newest: '', label: `${stage.name} ${r.subject}${type ? ' ' + TYPE_TITLE[type] : ''}` };
+      p.count++;
+      const mod = r.updated_at || r.created_at || '';
+      if (mod > p.newest) p.newest = mod;
+      pages.set(path, p);
+    }
+  }
+  // A type page holding everything the subject has would only duplicate the subject page.
+  return [...pages.values()].filter(p => p.count >= STAGE_MIN && !(p.type && p.count === pages.get(stagePath(p.stage, p.subject)).count))
+    .sort((a, b) => b.count - a.count);
 }
 const typeOf = r => (CATEGORY[r.resource_type] ? r.resource_type : 'other');
 const levelOf = r => {
@@ -123,13 +147,16 @@ export function resourceHeading(r) {
   return parts + (r.term ? ` – ${termLabel(r.term)}` : '');
 }
 
+// Some AI-written summaries start with a stray colon.
+const tidy = t => String(t || '').replace(/^[\s:]+/, '');
+
 // "What's inside" block from the SEO engine's reading of the file.
 function insideHtml(seo) {
   if (!seo?.summary) return '';
   const topics = (seo.topics || []).filter(Boolean);
   const qs = (seo.sample_questions || []).filter(Boolean);
   const faq = (seo.faq || []).filter(f => f && f.q && f.a);
-  return `<h2>What's inside</h2><p>${esc(seo.summary)}</p>` +
+  return `<h2>What's inside</h2><p>${esc(tidy(seo.summary))}</p>` +
     (topics.length ? `<h2>Topics covered</h2><ul class="chips">${topics.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '') +
     (qs.length ? `<h2>Sample questions</h2><ol>${qs.map(q => `<li>${esc(q)}</li>`).join('')}</ol>` : '') +
     (faq.length ? `<h2>Questions teachers ask</h2>${faq.map(f => `<h3 style="font-size:16px;margin:16px 0 4px;color:#183729">${esc(f.q)}</h3><p>${esc(f.a)}</p>`).join('')}` : '');
@@ -143,6 +170,7 @@ export async function onRequestGet({ params }) {
   if (id) return itemPage(params.slug, id);
   const lp = parseLevelPage(params.slug);
   if (lp) return levelPage(params.slug, lp);
+  if (/^[ao]-level-/i.test(params.slug)) return stagePage(params.slug);
   return hubPage(params.slug);
 }
 
@@ -187,6 +215,7 @@ async function itemPage(slug, id) {
   const subjHub = info && r.subject ? hubPath(r.class_level, r.subject) : '';
   const classHub = info ? hubPath(r.class_level) : '';
   const lvl = levelOf(r);
+  const stage2 = r.subject ? stageOf(r.class_level) : null;
   const typePage = lvl && TYPE_SLUG[r.resource_type] ? levelPath(lvl, r.resource_type) : '';
 
   const intro = `${name} is a free ${className} ${r.subject || ''} ${single.toLowerCase()} for teachers and students in Uganda` +
@@ -222,7 +251,7 @@ async function itemPage(slug, id) {
     '@id': SITE + canonical + '#resource',
     name,
     alternateName: heading,
-    description: seo?.summary || `${about} ${intro}`,
+    description: tidy(seo?.summary) || `${about} ${intro}`,
     url: SITE + canonical,
     keywords: [...aka, ...(seo?.topics || [])].join(', ') || undefined,
     learningResourceType: single,
@@ -276,6 +305,7 @@ async function itemPage(slug, id) {
       <dl class="facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
       <a class="btn" href="${esc(downloadHref)}" rel="nofollow">Download free ↓</a>
       ${subjHub ? `<a class="btn secondary" href="${esc(subjHub)}">All ${esc(className)} ${esc(r.subject)} resources</a>` : ''}
+      ${stage2 ? `<a class="btn secondary" href="${esc(stagePath(stage2, r.subject))}">All ${esc(stage2.name)} ${esc(r.subject)}</a>` : ''}
       ${classHub ? `<a class="btn secondary" href="${esc(classHub)}">All ${esc(className)} resources</a>` : ''}
       ${typePage ? `<a class="btn secondary" href="${esc(typePage)}">All ${esc(LEVELS[lvl].name.toLowerCase())} ${esc(TYPE_TITLE[r.resource_type].toLowerCase())}</a>` : ''}
     </div>
@@ -292,7 +322,7 @@ ${relevant.length ? `<section class="card" style="margin-bottom:40px"><h2 style=
     title: name.toLowerCase().includes(String(r.subject || '').toLowerCase()) && r.subject
       ? `${name} – ${className}${info?.exam ? ' ' + info.exam : ''} | Free Download`
       : `${name} – ${heading} | Free Download`,
-    description: clip(seo?.summary || intro),
+    description: clip(tidy(seo?.summary) || intro),
     path: canonical,
     section: '/resources',
     crumbs,
@@ -369,6 +399,10 @@ async function hubPage(slug) {
     : CLASSES.filter(c => c !== info.code && c[0] === info.code[0])
       .map(c => `<li><a href="${esc(hubPath(c))}">${esc(classInfo(c).long)} resources</a></li>`).join('');
 
+  const stage = subject ? stageOf(info.code) : null;
+  const stageLinks = stage ? stagePages(rows).filter(p => p.stage === stage && p.subject === subject)
+    .map(p => `<li><a href="${esc(p.path)}">${esc(p.label)}<small>${p.count} resources</small></a></li>`).join('') : '';
+
   const ld = [{
     '@type': 'CollectionPage',
     name: `${topic} resources`,
@@ -396,6 +430,7 @@ async function hubPage(slug) {
     ${aka.length > 1 ? `<p class="small">Also searched as: ${esc(aka.filter(n => !subject || n.endsWith(subject)).slice(1).join(' · '))}.</p>` : ''}
     ${!subject && subjectsInClass.length ? `<h2>Subjects</h2><ul class="related">${subjectLinks}</ul>` : ''}
     ${sections}
+    ${stageLinks ? `<h2>${esc(stage.name)} ${esc(subject)} (${esc(stage.range)})</h2><ul class="related">${stageLinks}</ul>` : ''}
     ${subject && subjectLinks ? `<h2>Other ${esc(info.long)} subjects</h2><ul class="related">${subjectLinks}</ul>` : ''}
     ${otherClasses ? `<h2>${subject ? esc(subject) + ' in other classes' : 'Other classes'}</h2><ul class="related">${otherClasses}</ul>` : ''}
     ${items.length && hubSeo?.faq?.length ? `<h2>Frequently asked questions</h2>${hubSeo.faq.filter(f => f && f.q && f.a).map(f => `<h3 style="font-size:16px;margin:16px 0 4px;color:#183729">${esc(f.q)}</h3><p>${esc(f.a)}</p>`).join('')}` : ''}
@@ -533,6 +568,125 @@ async function levelPage(slug, { level, type }) {
   return htmlResponse(page({
     title, description: clip(intro), path, section: '/resources', crumbs, ld, ogType: 'website',
     noindex: items.length === 0,
+    body,
+  }));
+}
+
+/* ---------------- Stage pages (O-Level / A-Level subjects) ---------------- */
+
+const STAGE_TITLE = {
+  notes: (t, s) => `${t} Notes (${s.range}) – Free Download Uganda`,
+  tests: (t, s) => `${t} Exam Papers & Mocks (${s.exam}) – Free Download Uganda`,
+};
+
+async function stagePage(rawSlug) {
+  const slug = String(rawSlug).toLowerCase();
+  const stage = STAGES[slug.slice(0, 7)];
+  let rows;
+  try {
+    rows = await db('resources', `select=${LIST_FIELDS}&is_published=eq.true&order=created_at.desc&limit=3000`);
+  } catch (e) {
+    return errorPage('/resources');
+  }
+  const inStage = rows.filter(r => r.subject && stageOf(r.class_level) === stage);
+
+  // Match the address against the real subjects, so subject names containing hyphens are safe.
+  let subject = '', type = '';
+  for (const s of new Set(inStage.map(r => r.subject))) {
+    for (const t of ['', ...Object.keys(TYPE_SLUG)]) if (stagePath(stage, s, t).slice(11) === slug) { subject = s; type = t; }
+  }
+  const items = inStage.filter(r => r.subject === subject && (!type || typeOf(r) === type));
+  if (!items.length) return notFound({ section: '/resources', label: 'Resource' });
+  const path = stagePath(stage, subject, type);
+  if (rawSlug !== path.slice(11)) return redirect(path);
+
+  // What the SEO engine learned from reading the files: real topics and summaries for this page.
+  const seoRows = await db('resource_seo', `select=resource_id,summary,topics&status=eq.ok&resource_id=in.(${items.slice(0, 100).map(r => r.id).join(',')})`).catch(() => []);
+  const seoBy = new Map(seoRows.map(s => [s.resource_id, s]));
+  const topicCount = new Map();
+  for (const s of seoRows) for (const t of new Set((s.topics || []).map(oneLine).filter(Boolean))) {
+    const k = t.toLowerCase(), e = topicCount.get(k) || { t, n: 0 };
+    e.n++; topicCount.set(k, e);
+  }
+  const topics = [...topicCount.values()].sort((a, b) => b.n - a.n).slice(0, 24).map(e => e.t);
+
+  const topic = `${stage.name} ${subject}`;
+  const heading = `${topic} ${type ? TYPE_TITLE[type] : 'Notes, Exam Papers & Resources'}`;
+  const n = items.length;
+  const what = type ? TYPE_TITLE[type].toLowerCase() : 'resources';
+  const present = TYPE_ORDER.filter(t => items.some(r => typeOf(r) === t));
+  const title = type
+    ? (STAGE_TITLE[type] ? STAGE_TITLE[type](topic, stage) : `${topic} ${TYPE_TITLE[type]} (${stage.range}) – Free Download Uganda`)
+    : `${topic} (${stage.range}) – ${present.slice(0, 2).filter(t => TYPE_TITLE[t]).map(t => TYPE_TITLE[t]).join(' & ') || 'Resources'} | Uganda`;
+  const intro = `Free ${topic} ${what} for ${stage.long} in Uganda (${stage.exam}). ${n} ${n === 1 ? 'file' : 'files'} to download` +
+    `${topics.length ? `, covering ${topics.slice(0, 4).join(', ')}` : ''}. Free after sign-in.`;
+
+  const card = r => {
+    const s = seoBy.get(r.id);
+    return `<li><a href="/resources/${esc(slugFor(r.title, r.id))}">${esc(cleanTitle(r.title))}<small>${esc(resourceHeading(r))}</small>${s?.summary ? `<small>${esc(clip(tidy(s.summary), 200))}</small>` : ''}</a></li>`;
+  };
+  const listed = new Set(stagePages(rows).map(p => p.path));
+  // The subject page previews each type and links to its full page; type pages list everything by class.
+  const PREVIEW = 12;
+  const sections = type
+    ? stage.classes.map(c => {
+      const list = items.filter(r => classInfo(r.class_level)?.code === c);
+      return list.length ? `<h2>${esc(classInfo(c).long)} ${esc(subject)} ${esc(TYPE_TITLE[type])}</h2><ul class="related">${list.map(card).join('')}</ul>` : '';
+    }).join('')
+    : present.map(t => {
+      const list = items.filter(r => typeOf(r) === t);
+      const more = TYPE_SLUG[t] && listed.has(stagePath(stage, subject, t)) ? `<p class="small"><a href="${esc(stagePath(stage, subject, t))}">All ${esc(topic)} ${esc(TYPE_TITLE[t].toLowerCase())} (${list.length}) →</a></p>` : '';
+      return `<h2>${esc(topic)} ${esc(TYPE_TITLE[t] || typeName(t))}</h2><ul class="related">${(more ? list.slice(0, PREVIEW) : list).map(card).join('')}</ul>${more}`;
+    }).join('');
+
+  const link = (href, label, count) => `<li><a href="${esc(href)}">${esc(label)}<small>${count} ${count === 1 ? 'resource' : 'resources'}</small></a></li>`;
+  const all = stagePages(rows).filter(p => p.path !== path);
+  const sameSubject = all.filter(p => p.subject === subject).map(p => link(p.path, p.label, p.count)).join('');
+  const sameType = all.filter(p => p.subject !== subject && p.stage === stage && p.type === type).map(p => link(p.path, p.label, p.count)).join('');
+  const classLinks = stage.classes.map(c => {
+    const k = inStage.filter(r => r.subject === subject && classInfo(r.class_level)?.code === c).length;
+    return k ? link(hubPath(c, subject), `${classInfo(c).long} ${subject}`, k) : '';
+  }).join('');
+
+  const newest = items.reduce((m, r) => (r.updated_at || r.created_at) > m ? (r.updated_at || r.created_at) : m, '');
+  const ld = [{
+    '@type': 'CollectionPage',
+    name: heading,
+    description: clip(intro),
+    url: SITE + path,
+    about: { '@type': 'Thing', name: subject },
+    educationalLevel: `${stage.name} (${stage.range}), ${stage.exam}`,
+    dateModified: isoDate(newest),
+    publisher: ORG,
+    mainEntity: {
+      '@type': 'ItemList',
+      numberOfItems: n,
+      itemListElement: items.slice(0, 100).map((r, i) => ({ '@type': 'ListItem', position: i + 1, url: `${SITE}/resources/${slugFor(r.title, r.id)}`, name: cleanTitle(r.title) })),
+    },
+  }];
+
+  const body = `
+<div class="item" style="grid-template-columns:1fr">
+  <section class="card">
+    <span class="eyebrow">${esc(stage.name)} · ${esc(stage.exam)} · Uganda</span>
+    <h1>${esc(heading)}</h1>
+    <p class="lede">${esc(intro)}</p>
+    ${topics.length ? `<h2>Topics covered</h2><ul class="chips">${topics.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
+    ${sections}
+    <h2>How to download</h2>
+    <p>Open any file above, press <strong>Download</strong>, and sign in or create a free Mwalimu.site account. The file saves straight to your phone or computer.</p>
+    ${sameSubject ? `<h2>More ${esc(subject)}</h2><ul class="related">${sameSubject}</ul>` : ''}
+    ${classLinks ? `<h2>${esc(subject)} by class</h2><ul class="related">${classLinks}</ul>` : ''}
+    ${sameType ? `<h2>Other ${esc(stage.name)} subjects</h2><ul class="related">${sameType}</ul>` : ''}
+  </section>
+</div>`;
+
+  const crumbs = [['/', 'Home'], ['/resources', 'Resources'], [stagePath(stage, subject), topic]];
+  if (type) crumbs.push([path, `${topic} ${TYPE_TITLE[type]}`]);
+
+  return htmlResponse(page({
+    title, description: clip(intro), path, section: '/resources', crumbs, ld, ogType: 'website',
+    noindex: !listed.has(path),
     body,
   }));
 }
