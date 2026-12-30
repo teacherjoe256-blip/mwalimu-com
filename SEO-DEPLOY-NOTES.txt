@@ -131,3 +131,9 @@ DASHBOARD GOOGLE NUMBERS (28 DEC 2026)
 - Clicks, impressions and position on the "SEO autopilot" view now come from Search Console's own totals
   and refresh daily. Before, they were added up per search, and Google leaves rare searches out of that list.
 - Needs seo-engine redeployed.
+
+VISITORS BY COUNTRY + SIGN-UP (30 DEC 2026)
+- Each visit stores its two-letter country (supabase/migrations/20261230_visitor_country.sql, already applied).
+  Admin → Analytics shows Uganda separately. Visits before 30 Dec 2026 have no country.
+- Supabase Auth: "Confirm email" is off, because the built-in sender allows only 2 emails an hour and was
+  blocking sign-ups. Connect a custom SMTP service before turning it back on.
