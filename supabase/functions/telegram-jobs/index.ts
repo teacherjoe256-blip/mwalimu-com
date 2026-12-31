@@ -419,7 +419,7 @@ export async function sortAdvert(source: string): Promise<{ jobs: Job[]; by: str
 
 type Row = {
   id: string; chat_id: number; user_id: number; bot_message_id: number | null; source_text: string;
-  created_at: string; details: Job; asking: string | null; status: string; content_id: string | null; updated_at: string;
+  created_at: string; channel_chat_id?: number | null; channel_message_id?: number | null; details: Job; asking: string | null; status: string; content_id: string | null; updated_at: string;
 };
 const isId = (id: string) => /^[0-9a-f-]{36}$/.test(id || "");
 const getRow = async (id: string): Promise<Row | null> => isId(id) ? (await rest(`telegram_jobs?id=eq.${id}&select=*`))[0] || null : null;
@@ -519,7 +519,7 @@ const HELP =
   "💼 <b>Mwalimu Jobs bot</b>\n\n" +
   "Send me a teaching job from WhatsApp:\n• <b>Text:</b> copy the message and paste it here\n• <b>Flyer:</b> share the picture or PDF here\n\n" +
   "I read the details and show you a preview. Nothing goes on mwalimu.site until you tap <b>Post</b>.\n\n" +
-  "/help: this message\n\nAdministrator: /invite creates a one-time invite link, /users shows or removes people. Access is shared with the resources bot.";
+  "/help: this message\n\nAdministrator: /invite creates a one-time invite link, /users shows or removes people, /channel connects a Telegram channel. Access is shared with the resources bot.";
 
 async function takeAdvert(msg: any, source: string, waiting: number | null) {
   const chatId = msg.chat.id;
@@ -574,6 +574,7 @@ async function postAll(first: Row, chatId: number, messageId: number) {
     ...(left.length ? ["", `❗ <b>Not posted yet:</b>`, ...left.map((x) => `• ${esc(x.details.title || "No title")}${missing(x.details).length ? `: needs ${esc(missing(x.details).join("; "))}` : ""}`)] : []),
     ...(failed ? ["", "Something went wrong with some of them. Tap the button to try again."] : left.length ? ["", "Add what is missing in the previews above, then tap the button again."] : []),
   ].join("\n"), left.length ? [[{ text: "✅ Post the rest", callback_data: `A|${first.id}` }]] : []);
+  await quietly(announce(posted));
   for (const row of posted) await show(row, postedView(row)); // last, so a slow chat never delays posting
 }
 
@@ -661,6 +662,7 @@ async function onText(msg: any) {
       reply_markup: { inline_keyboard: people.map((p) => [{ text: `Remove ${p.name || p.user_id}`.slice(0, 60), callback_data: `R|${p.user_id}` }]) },
     });
   }
+  if (/^\/channel/.test(text)) return owner ? channelStatus(chatId) : say(chatId, "Only the administrator can choose the channel.");
   return say(chatId, HELP);
 }
 
@@ -689,6 +691,128 @@ async function publish(row: Row): Promise<string | null> {
   }
 }
 
+// ---------------------------------------------------------------- the Telegram channel
+
+type Channel = { chat_id: number; title: string | null; username: string | null; active: boolean; added_by: number; last_digest_at: string };
+const getChannel = async (): Promise<Channel | null> => (await rest("telegram_channel?active=is.true&select=*"))[0] || null;
+const buttons = (kb: unknown[][]) => ({ parse_mode: "HTML", link_preview_options: { is_disabled: true }, reply_markup: { inline_keyboard: kb } });
+const JOBS_BUTTON = { text: "💼 All teaching jobs", url: `${SITE}/jobs` };
+const RESOURCES_BUTTON = { text: "📚 Free resources", url: `${SITE}/resources` };
+
+export function channelJobs(list: { job: Job; id: string }[]): { text: string; kb: unknown[][] } {
+  const url = (x: { job: Job; id: string }) => `${SITE}/jobs/${slugFor(x.job.title!, x.id)}`;
+  const positions = (j: Job) => j.needed ? `${j.needed} position${j.needed === "1" ? "" : "s"}` : "";
+  if (list.length === 1) {
+    const { job: j } = list[0];
+    const line = (icon: string, v: string | null) => v ? `${icon} ${esc(v)}` : "";
+    return {
+      text: [`💼 <b>${esc(j.title)}</b>`, "", line("🏫", j.employer), line("📍", j.location), line("🎓", j.level), line("👥", positions(j)),
+        line("👤", bothSubjects(j)), line("📅", j.deadline ? `Apply by ${niceDate(j.deadline)}` : null), line("✅", short(j.qualifications, 200))].filter((x, i) => x || i === 1).join("\n").trim(),
+      kb: [[{ text: "View and apply", url: url(list[0]) }], [JOBS_BUTTON, RESOURCES_BUTTON]],
+    };
+  }
+  const same = (key: "employer" | "location" | "deadline") => list.every((x) => x.job[key] === list[0].job[key]) ? list[0].job[key] : null;
+  const school = same("employer"), place = same("location"), deadline = same("deadline");
+  return {
+    text: [`💼 <b>${list.length} new teaching jobs</b>`, school ? `🏫 ${esc(school)}` : "", place ? `📍 ${esc(place)}` : "", deadline ? `📅 Apply by ${niceDate(deadline)}` : "", "",
+      ...list.map((x) => `• <a href="${esc(url(x))}">${esc(x.job.title)}</a>` + [positions(x.job), school ? "" : x.job.employer, place ? "" : x.job.location].filter(Boolean).map((v) => `, ${esc(v)}`).join(""))
+    ].filter((x, i, all) => x || i === all.length - list.length - 1).join("\n") + "\n\nTap a job to see the details and apply.",
+    kb: [[JOBS_BUTTON, RESOURCES_BUTTON]],
+  };
+}
+
+// Jobs posted with one tap go out as one message. A channel problem never affects the website.
+async function announce(rows: Row[]) {
+  const channel = rows.length ? await getChannel() : null;
+  if (!channel) return;
+  const view = channelJobs(rows.map((x) => ({ job: x.details, id: x.content_id! })));
+  const r = await tg("sendMessage", { chat_id: channel.chat_id, text: view.text, ...buttons(view.kb) });
+  if (!r.ok) return say(rows[0].chat_id, `⚠️ Posted on the website, but not on the channel: ${esc(r.description || "unknown problem")}. Check that this bot is still an administrator of the channel.`);
+  await rest(`telegram_jobs?id=in.(${rows.map((x) => x.id).join(",")})`, { method: "PATCH", body: JSON.stringify({ channel_chat_id: channel.chat_id, channel_message_id: r.result.message_id }) });
+}
+
+// After an edit or removal: show the channel message as the website is now.
+async function refreshChannel(row: Row) {
+  if (!row.channel_message_id || !row.channel_chat_id) return;
+  const where = { chat_id: row.channel_chat_id, message_id: row.channel_message_id };
+  const group: (Row & { posted_details: Job | null })[] = await rest(`telegram_jobs?channel_chat_id=eq.${row.channel_chat_id}&channel_message_id=eq.${row.channel_message_id}&select=*&order=bot_message_id.asc`);
+  const live = new Set((await rest(`mwalimu_site_content?id=in.(${group.map((x) => x.content_id).join(",")})&is_published=eq.true&select=id`)).map((x: { id: string }) => x.id));
+  const shown = group.filter((x) => live.has(x.content_id!));
+  if (shown.length) {
+    const view = channelJobs(shown.map((x) => ({ job: x.posted_details || x.details, id: x.content_id! })));
+    return tg("editMessageText", { ...where, text: view.text, ...buttons(view.kb) });
+  }
+  const gone = await tg("deleteMessage", where);
+  if (!gone.ok) return tg("editMessageText", { ...where, text: "This job is no longer available.", ...buttons([[JOBS_BUTTON]]) }); // too old to delete
+  await rest(`telegram_jobs?channel_chat_id=eq.${row.channel_chat_id}&channel_message_id=eq.${row.channel_message_id}`, { method: "PATCH", body: JSON.stringify({ channel_chat_id: null, channel_message_id: null }) });
+}
+const quietly = (work: Promise<unknown>) => work.catch((e) => console.error("channel", e?.message || e));
+
+type Resource = { id: string; title: string; subject: string | null; class_level: string | null };
+export function dailyMessage(list: Resource[]): { text: string; kb: unknown[][] } {
+  const n = list.length, count = new Map<string, number>();
+  for (const x of list) if (x.subject) count.set(x.subject, (count.get(x.subject) || 0) + 1);
+  const subjects = [...count].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const clean = (t: string) => short(t.replace(/\s+/g, " ").trim(), 90);
+  const shown = list.slice(0, 8);
+  return {
+    text: [`📚 <b>${n === 1 ? "1 new resource" : `${n} new resources`} for teachers</b>`, "",
+      ...(n > shown.length && subjects.length ? [subjects.slice(0, 10).map(([s, c]) => `${esc(s)} (${c})`).join(", ") + (subjects.length > 10 ? " and more" : ""), "", "<b>Some of them:</b>"] : []),
+      ...shown.map((x) => `• <a href="${esc(`${SITE}/resources/${slugFor(x.title, x.id)}`)}">${esc(clean(x.title))}</a>${esc([x.class_level, x.subject].filter(Boolean).join(" ").replace(/^(.+)$/, " ($1)"))}`), "",
+      "Free to download on mwalimu.site."].join("\n"),
+    kb: [[{ text: "📚 See all resources", url: `${SITE}/resources` }, JOBS_BUTTON]],
+  };
+}
+
+// Once a day (cron): everything uploaded since the last message, however it was uploaded.
+async function daily(preview: boolean): Promise<Response> {
+  const channel = await getChannel();
+  const since = preview ? new Date(Date.now() - 7 * 86400000).toISOString() : channel?.last_digest_at;
+  if (!since) return Response.json({ ok: true, sent: false, why: "no channel" });
+  const now = new Date().toISOString();
+  const list: Resource[] = await rest(`resources?is_published=eq.true&created_at=gt.${encodeURIComponent(since)}&created_at=lte.${encodeURIComponent(now)}&select=id,title,subject,class_level&order=created_at.desc&limit=1000`);
+  if (!list.length) return Response.json({ ok: true, sent: false, why: "nothing new" });
+  const view = dailyMessage(list);
+  if (preview) return Response.json({ ok: true, sent: false, text: view.text });
+  // Move the marker first, so two runs can't both send; put it back if sending fails.
+  const mark = (from: string, to: string) => rest(`telegram_channel?last_digest_at=eq.${encodeURIComponent(from)}`, { method: "PATCH", body: JSON.stringify({ last_digest_at: to }) });
+  if (!(await mark(since, now)).length) return Response.json({ ok: true, sent: false, why: "already sent" });
+  const r = await tg("sendMessage", { chat_id: channel!.chat_id, text: view.text, ...buttons(view.kb) });
+  if (!r.ok) await mark(now, since);
+  return Response.json({ ok: !!r.ok, sent: !!r.ok, count: list.length, error: r.description }, { status: r.ok ? 200 : 502 });
+}
+
+// Telegram tells the bot when someone adds it to a channel or changes its rights there.
+async function onChannelChange(change: any) {
+  const chat = change.chat, by = change.from?.id, member = change.new_chat_member || {};
+  if (chat?.type !== "channel") return;
+  const current = await getChannel();
+  const canPost = member.status === "administrator" && member.can_post_messages;
+  if (!canPost) {
+    if (current && String(current.chat_id) === String(chat.id)) {
+      await rest(`telegram_channel?chat_id=eq.${chat.id}`, { method: "PATCH", body: JSON.stringify({ active: false, updated_at: new Date().toISOString() }) });
+      await say(current.added_by, `🔕 I can no longer post in <b>${esc(chat.title)}</b>, so I have stopped sending jobs and resources there. Send /channel to connect it again.`);
+    } else if (isOwner(by) && member.status === "administrator") await say(by, `⚠️ I'm in <b>${esc(chat.title)}</b>, but I'm not allowed to post. Turn on <b>Post messages</b> for me in the channel's administrator settings.`);
+    return;
+  }
+  if (!isOwner(by)) return tg("leaveChat", { chat_id: chat.id }); // only the website's administrator chooses the channel
+  if (current && String(current.chat_id) === String(chat.id)) return; // only its rights changed
+  const now = new Date().toISOString();
+  const fields = { chat_id: chat.id, title: chat.title || null, username: chat.username || null, active: true, added_by: by, last_digest_at: now, updated_at: now };
+  if (!(await rest("telegram_channel?only_one=is.true", { method: "PATCH", body: JSON.stringify(fields) })).length) await rest("telegram_channel", { method: "POST", body: JSON.stringify(fields) });
+  await say(by, `✅ <b>Connected to ${esc(chat.title)}</b>\n\n• Every job you post here now also goes to the channel.\n• New resources are announced once a day, at about 7 pm.\n\n${current ? `I have stopped posting in ${esc(current.title)}. ` : ""}To stop, remove me from the channel.`);
+}
+
+async function channelStatus(chatId: number) {
+  const channel = await getChannel();
+  const me = (await tg("getMe", {})).result?.username;
+  const add = [[{ text: channel ? "Use a different channel" : "➕ Connect a channel", url: `https://t.me/${me}?startchannel&admin=post_messages+edit_messages+delete_messages` }]];
+  return say(chatId, channel
+    ? `📣 Connected to <b>${esc(channel.title)}</b>.\n\nJobs go there as you post them. New resources are announced once a day, at about 7 pm. To stop, remove me from the channel.`
+    : "📣 No channel is connected yet.\n\nTap the button, choose your channel and confirm. I will then post every new job there, and one message a day about new resources.",
+    { reply_markup: { inline_keyboard: add } });
+}
+
 async function onCallback(cb: any) {
   const [op, id, val] = String(cb.data || "").split("|");
   const ack = (text = "", alert = false) => tg("answerCallbackQuery", { callback_query_id: cb.id, text, show_alert: alert });
@@ -709,10 +833,12 @@ async function onCallback(cb: any) {
   switch (op) {
     case "p": {
       if (missing(j).length) { await ack("Some details are still needed."); return show(row, await preview(row)); }
+      const isNew = !row.content_id;
       const problem = await publish(row);
       if (problem) return ack(problem, true);
       await ack("Posted ✅");
-      return show(row, postedView(row));
+      await show(row, postedView(row));
+      return quietly(isNew ? announce([row]) : refreshChannel(row));
     }
     case "l":
       j.level = val === "N" ? "Nursery" : val === "P" ? "Primary" : "Secondary";
@@ -762,7 +888,8 @@ async function onCallback(cb: any) {
       const saved = await rest(`mwalimu_site_content?id=eq.${row.content_id}`, { method: "PATCH", body: JSON.stringify({ is_published: op === "r", updated_at: new Date().toISOString() }) });
       if (!saved.length) return ack("This job was deleted from the website.", true);
       await ack(op === "r" ? "Back on the site" : "Taken down");
-      return show(row, postedView(row, op === "r"));
+      await show(row, postedView(row, op === "r"));
+      return quietly(op === "r" && !row.channel_message_id ? announce([row]) : refreshChannel(row));
     }
     default: return ack();
   }
@@ -770,6 +897,7 @@ async function onCallback(cb: any) {
 
 async function handleUpdate(u: any) {
   const cb = u.callback_query, msg = u.message;
+  if (u.my_chat_member) return onChannelChange(u.my_chat_member);
   if (cb) {
     if (!(await isMember(cb.from?.id))) return tg("answerCallbackQuery", { callback_query_id: cb.id, text: "Not authorised." });
     return onCallback(cb);
@@ -797,8 +925,8 @@ async function handleUpdate(u: any) {
 async function setup(): Promise<Response> {
   const me = TOKEN() ? await tg("getMe", {}) : { ok: false };
   if (!me.ok) return Response.json({ ok: false, error: "TELEGRAM_JOBS_BOT_TOKEN missing or invalid" }, { status: 400 });
-  const hook = await tg("setWebhook", { url: `${SB_URL()}/functions/v1/telegram-jobs`, secret_token: await webhookSecret(), allowed_updates: ["message", "callback_query"], max_connections: 5 });
-  await tg("setMyCommands", { commands: [{ command: "help", description: "How to use this bot" }, { command: "invite", description: "Create an invite link (administrator)" }, { command: "users", description: "People with access (administrator)" }] });
+  const hook = await tg("setWebhook", { url: `${SB_URL()}/functions/v1/telegram-jobs`, secret_token: await webhookSecret(), allowed_updates: ["message", "callback_query", "my_chat_member"], max_connections: 5 });
+  await tg("setMyCommands", { commands: [{ command: "help", description: "How to use this bot" }, { command: "invite", description: "Create an invite link (administrator)" }, { command: "users", description: "People with access (administrator)" }, { command: "channel", description: "Post to a Telegram channel (administrator)" }] });
   await tg("setMyDescription", { description: "Private bot for mwalimu.site. Paste a teaching job advert or share its flyer here to post it on Mwalimu Jobs." });
   return Response.json({ ok: hook.ok, bot: me.result.username, webhook: hook.description, administrators: OWNERS().size });
 }
@@ -843,6 +971,7 @@ if (typeof Deno !== "undefined") {
       const secret = await rest("rpc/get_mwalimu_auto_jobs_cron_secret", { method: "POST", body: "{}" }).catch(() => null);
       if (!secret || String(secret).length < 32 || req.headers.get("x-mwalimu-cron-secret") !== secret) return new Response("Forbidden", { status: 403 });
       if (action === "setup") return setup();
+      if (action === "daily") return daily((await req.json().catch(() => ({}))).preview === true);
       if (action === "read") { // reads an advert and returns the result; nothing is saved or posted
         const input = await req.json().catch(() => ({}));
         try {
