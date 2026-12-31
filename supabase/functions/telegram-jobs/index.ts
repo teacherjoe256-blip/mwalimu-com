@@ -928,7 +928,8 @@ async function setup(): Promise<Response> {
   const hook = await tg("setWebhook", { url: `${SB_URL()}/functions/v1/telegram-jobs`, secret_token: await webhookSecret(), allowed_updates: ["message", "callback_query", "my_chat_member"], max_connections: 5 });
   await tg("setMyCommands", { commands: [{ command: "help", description: "How to use this bot" }, { command: "invite", description: "Create an invite link (administrator)" }, { command: "users", description: "People with access (administrator)" }, { command: "channel", description: "Post to a Telegram channel (administrator)" }] });
   await tg("setMyDescription", { description: "Private bot for mwalimu.site. Paste a teaching job advert or share its flyer here to post it on Mwalimu Jobs." });
-  return Response.json({ ok: hook.ok, bot: me.result.username, webhook: hook.description, administrators: OWNERS().size });
+  const info = await tg("getWebhookInfo", {}); // what Telegram really stored
+  return Response.json({ ok: hook.ok, bot: me.result.username, webhook: hook.description, updates: info.result?.allowed_updates, last_error: info.result?.last_error_message, administrators: OWNERS().size });
 }
 
 // The one-time page: checks the code and the token, saves the token and connects the bot.
