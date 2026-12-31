@@ -137,3 +137,17 @@ VISITORS BY COUNTRY + SIGN-UP (30 DEC 2026)
   Admin → Analytics shows Uganda separately. Visits before 30 Dec 2026 have no country.
 - Supabase Auth: "Confirm email" is off, because the built-in sender allows only 2 emails an hour and was
   blocking sign-ups. Connect a custom SMTP service before turning it back on.
+
+WELCOME EMAIL (31 DEC 2026)
+- New members get one email from hello@mwalimu.site within about 5 minutes of signing up. Sent through Brevo by the
+  welcome-email function (supabase/functions/welcome-email), called by the pg_cron job "mwalimu-welcome-email".
+- Needs the Brevo key (see below). Without it nothing is sent and nothing breaks.
+- Results are in the welcome_emails table. Limit: 100 a day (claim_welcome_emails).
+- Deploy with JWT verification off; it checks the x-mwalimu-cron-secret header instead.
+
+BREVO KEY + FORGOT PASSWORD (31 DEC 2026)
+- The Brevo API key is kept in Vault as "brevo_api_key". The owner saves it once at /connect-email#<code>. For a new link, insert
+  the SHA-256 of a random 32-64 character code into mail_setup_codes with an expiry time.
+- forgot-password.js adds "Forgot password?" to the member sign-in boxes. The member-mail function emails a link to
+  /reset-password. It does not use Supabase's own mail sender, so the 2-an-hour limit does not apply.
+- Limits are in claim_password_reset (supabase/migrations/20261231_member_mail.sql). Deploy with JWT verification off.
