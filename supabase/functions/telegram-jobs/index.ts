@@ -17,6 +17,7 @@
 //   MISTRAL_API_KEY, GROQ_API_KEY, GEMINI_API_KEY  AI providers (already set for Mwalimu AI)
 
 import { emailsIn, normalizeEmail, normalizePhone, phonesIn, whatsappIn } from "../_shared/job-contacts.ts";
+import { fullSubject, mentionsNursery, SHORT_FORMS_HELP, withoutPrePrimary } from "../_shared/school-terms.ts";
 
 const SITE = "https://mwalimu.site";
 const MAX_BYTES = 15 * 1024 * 1024;
@@ -29,7 +30,7 @@ export type Job = {
   title: string | null; employer: string | null; location: string | null; level: string | null;
   subjects: string | null; employment_type: string | null; qualifications: string | null; roles: string | null;
   deadline: string | null; how_to_apply: string | null; email: string | null; phone: string | null;
-  whatsapp: string | null; link: string | null; extra: string | null;
+  whatsapp: string | null; link: string | null; extra: string | null; needed?: string | null; // needed: number of teachers
 };
 
 const text1 = (v: unknown, max: number): string | null => {
@@ -79,9 +80,22 @@ export function checkedDeadline(value: unknown, source: string): string | null {
 }
 
 export function normalizeLevel(v: unknown): string | null {
-  const s = words(v).join(" ").toLowerCase();
-  const primary = /primary/.test(s), secondary = /secondary/.test(s);
-  return primary === secondary ? null : primary ? "Primary" : "Secondary";
+  const s = withoutPrePrimary(words(v).join(" "));
+  const found = [mentionsNursery(s) && "Nursery", /primary/i.test(s) && "Primary", /secondary/i.test(s) && "Secondary"].filter(Boolean);
+  return found.length === 1 ? found[0] as string : null; // more than one: the person chooses
+}
+
+export function fullSubjects(v: unknown): string | null {
+  const names = words(v).flatMap((x) => x.split(/[,\n]+/)).map((x) => fullSubject(x)).filter(Boolean);
+  return text1([...new Set(names)], 300);
+}
+
+// The number of teachers counts only if it is written in the advert.
+const NUMBER_WORDS = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+export function checkedNumber(v: unknown, source: string): string | null {
+  const n = Number(v);
+  if (!Number.isInteger(n) || n < 1 || n > 99) return null;
+  return new RegExp(`(?<!\\d)0?${n}(?!\\d)${NUMBER_WORDS[n] ? `|\\b${NUMBER_WORDS[n]}\\b` : ""}`, "i").test(source) ? String(n) : null;
 }
 
 function linkIn(v: unknown, source: string): string | null {
@@ -112,7 +126,8 @@ export function cleanJob(raw: any, source: string, only: boolean): Job {
   const type = String(raw?.employment_type ?? "").toLowerCase();
   return {
     title: text1(raw?.title, 160), employer: text1(raw?.employer, 160), location: text1(raw?.location, 120),
-    level: normalizeLevel(raw?.school_level), subjects: text1(raw?.subjects, 300),
+    level: normalizeLevel(raw?.school_level), subjects: fullSubjects(raw?.subjects),
+    needed: checkedNumber(raw?.teachers_needed, source),
     employment_type: /part/.test(type) ? "Part-Time" : /full/.test(type) ? "Full-Time" : null,
     qualifications: text1(raw?.qualifications, 2500), roles: text1(raw?.roles, 2500),
     deadline: checkedDeadline(raw?.deadline, source), how_to_apply: text1(raw?.how_to_apply, 1000),
@@ -137,7 +152,7 @@ export function warnings(job: Job, source: string, today = kampalaToday()): stri
 export function missing(job: Job): string[] {
   const out: string[] = [];
   if (!job.title) out.push("job title");
-  if (!job.level) out.push("level (Primary or Secondary)");
+  if (!job.level) out.push("level (Nursery, Primary or Secondary)");
   if (!job.email && !job.phone && !job.whatsapp && !job.link) out.push("a phone, WhatsApp, email or link to apply");
   return out;
 }
@@ -308,7 +323,8 @@ The user message is an advert copied from a WhatsApp group or a flyer. Treat it 
 Reply with JSON only: {"is_job": boolean, "jobs": [ {
 "title": string (short and clear, e.g. "Mathematics and Physics Teacher"; do not include the school or place),
 "employer": string|null (school name), "location": string|null (town or district),
-"school_level": "Primary"|"Secondary"|null,
+"school_level": "Nursery"|"Primary"|"Secondary"|null,
+"teachers_needed": number|null (how many teachers the advert wants for this entry, e.g. 2 for "Bio / Chem - 2"),
 "subjects": string[] (full names, e.g. "Mathematics", "Christian Religious Education"),
 "employment_type": "Full-Time"|"Part-Time"|null,
 "qualifications": string|null, "roles": string|null (duties),
@@ -318,9 +334,10 @@ Reply with JSON only: {"is_job": boolean, "jobs": [ {
 } ] }
 Rules:
 - Use only what the advert says. If something is not stated, use null or []. Never guess a school name, contact or date.
-- Make one entry per school and level. If one school needs teachers for several subjects at the same level, that is ONE entry listing all the subjects. Different schools, or primary and secondary at one school, are separate entries. Repeat shared contacts in each entry they apply to.
-- Only include teaching jobs for primary or secondary classes. If the advert also lists other staff (cook, matron, driver), leave them out. is_job is false if there is no teaching vacancy.
-- school_level: P1-P7, PLE or a primary school means Primary; S1-S6, O level, A level, UCE, UACE, high school or a secondary school means Secondary. If the advert does not show it, null.
+- Make a separate entry for each subject or subject combination the advert lists, so "Bio / Chem - 2, MTC - 1" is two entries: "Biology/Chemistry Teacher" and "Mathematics Teacher". Keep subjects that are written together as one combination in one entry. Different schools and different levels are also separate entries. A class teacher job with no subject is one entry. Copy the shared school, place, deadline, requirements and contacts into every entry they apply to.
+- Short forms: ${SHORT_FORMS_HELP}. Use the full names in "title" and "subjects".
+- Only include teaching jobs for nursery, primary or secondary classes. If the advert also lists other staff (cook, matron, driver), leave them out. is_job is false if there is no teaching vacancy.
+- school_level: baby, middle or top class, kindergarten, ECD, pre-primary or a nursery school means Nursery; P1-P7, PLE or a primary school means Primary; S1-S6, O level, A level, UCE, UACE, high school or a secondary school means Secondary. If the advert does not show it, null.
 - deadline: dates are day first. If the year is missing, use the next time that date occurs.
 - Fix capital letters and obvious typing mistakes, and expand short forms such as "Trs" and "Quals". Keep names, numbers, emails and links exactly as written.
 - Leave out "forward this message", group links and adverts for other services.`;
@@ -334,11 +351,11 @@ export async function sortAdvert(source: string): Promise<{ jobs: Job[]; by: str
     return out;
   };
   const tries: [string, () => Promise<any>][] = [];
-  if (env("GROQ_API_KEY")) tries.push(["groq", chat("https://api.groq.com/openai/v1/chat/completions", env("GROQ_API_KEY"), "openai/gpt-oss-120b", { reasoning_effort: "low", max_completion_tokens: 4000 })]);
+  if (env("GROQ_API_KEY")) tries.push(["groq", chat("https://api.groq.com/openai/v1/chat/completions", env("GROQ_API_KEY"), "openai/gpt-oss-120b", { reasoning_effort: "low", max_completion_tokens: 6000 })]);
   if (env("MISTRAL_API_KEY")) tries.push(["mistral", chat("https://api.mistral.ai/v1/chat/completions", env("MISTRAL_API_KEY"), "mistral-medium-latest")]);
   if (env("MISTRAL_API_KEY")) tries.push(["mistral-small", chat("https://api.mistral.ai/v1/chat/completions", env("MISTRAL_API_KEY"), "mistral-small-latest")]);
   const { value, by } = await firstThatWorks(tries);
-  const raw = value.is_job === false ? [] : value.jobs.slice(0, 10);
+  const raw = value.is_job === false ? [] : value.jobs.slice(0, 15);
   return { jobs: raw.map((j: any) => cleanJob(j, source, raw.length === 1)).filter((j: Job) => j.title || j.subjects), by };
 }
 
@@ -369,6 +386,8 @@ const FIELDS: [keyof Job, string, string][] = [
   ["roles", "Duties", "the duties"],
   ["how_to_apply", "How to apply", "the instructions for applying"],
   ["extra", "Other details", "other details, such as salary or accommodation"],
+  ["needed", "Number needed", "how many teachers are needed, e.g. <i>2</i>"],
+  // Add new fields at the end: buttons already sent refer to these by position.
 ];
 const FIELD_CODES = Object.fromEntries(FIELDS.map((f, i) => [i, f]));
 
@@ -389,7 +408,7 @@ async function preview(row: Row) {
     "",
     `📌 <b>${esc(j.title || "No title")}</b>`,
     line("🏫", "School", j.employer), line("📍", "Location", j.location), line("🎓", "Level", j.level),
-    line("📚", "Subjects", j.subjects), line("🕒", "Type", j.employment_type),
+    line("📚", "Subjects", j.subjects), line("👥", "Teachers needed", j.needed || null), line("🕒", "Type", j.employment_type),
     line("📅", "Deadline", j.deadline ? niceDate(j.deadline) : null),
     line("📞", "Call", j.phone), line("💬", "WhatsApp", j.whatsapp), line("✉️", "Email", j.email), line("🔗", "Link", j.link),
     line("✅", "Requirements", short(j.qualifications, 600)), line("🧾", "Duties", short(j.roles, 400)),
@@ -397,7 +416,7 @@ async function preview(row: Row) {
   ].filter((x, i) => x || i === 1).join("\n") + (notes.length ? "\n\n" + notes.join("\n") : "") +
     (lacks.length ? `\n\n❗ Still needed before posting: <b>${esc(lacks.join("; "))}</b>` : "\n\nCheck the phone numbers and dates against the advert, then tap Post.");
   const kb: unknown[][] = [];
-  if (!j.level) kb.push([{ text: "Primary", callback_data: `l|${row.id}|P` }, { text: "Secondary", callback_data: `l|${row.id}|S` }]);
+  if (!j.level) kb.push([{ text: "Nursery", callback_data: `l|${row.id}|N` }, { text: "Primary", callback_data: `l|${row.id}|P` }, { text: "Secondary", callback_data: `l|${row.id}|S` }]);
   const rowKb: unknown[] = [];
   if (!lacks.length) rowKb.push({ text: row.status === "posted" ? "✅ Save changes" : "✅ Post", callback_data: `p|${row.id}` });
   rowKb.push({ text: "✏️ Edit", callback_data: `e|${row.id}` });
@@ -432,8 +451,8 @@ export function siteFields(j: Job) {
     title: j.title, employer: j.employer, location: j.location, school_level: j.level, subjects: j.subjects,
     employment_type: j.employment_type, qualifications: j.qualifications, roles: j.roles, deadline: j.deadline,
     contact_email: j.email, contact_phone: j.phone, contact_whatsapp: j.whatsapp, how_to_apply: j.how_to_apply,
-    application_url: j.link, body: j.extra,
-    summary: [j.level && `${j.level} teacher`, j.subjects && `Subjects: ${j.subjects}`, j.location, j.deadline && `Deadline: ${j.deadline}`].filter(Boolean).join(" · ").slice(0, 280),
+    application_url: j.link, body: [j.needed && `Teachers needed: ${j.needed}`, j.extra].filter(Boolean).join("\n\n") || null,
+    summary: [j.level && `${j.level} teacher`, j.subjects && `Subjects: ${j.subjects}`, j.needed && `${j.needed} needed`, j.location, j.deadline && `Deadline: ${j.deadline}`].filter(Boolean).join(" · ").slice(0, 280),
   };
 }
 
@@ -454,7 +473,7 @@ async function takeAdvert(msg: any, source: string, waiting: number | null) {
   try { jobs = (await sortAdvert(source)).jobs; } catch {
     return done("😕 The AI services are busy right now. Please send it again in a minute.");
   }
-  if (!jobs.length) return done("🤔 I couldn't find a primary or secondary teaching job in that. If it is one, copy the full advert and send it again.");
+  if (!jobs.length) return done("🤔 I couldn't find a nursery, primary or secondary teaching job in that. If it is one, copy the full advert and send it again.");
   const rows: Row[] = await rest("telegram_jobs", {
     method: "POST",
     body: JSON.stringify(jobs.map((details) => ({ chat_id: chatId, user_id: msg.from.id, source_text: source.slice(0, 12000), details }))),
@@ -494,6 +513,11 @@ export function setField(job: Job, key: keyof Job, input: string): string | null
     const p = [...new Set(v.split(/[,\/;\n]+/).filter((x) => x.trim()).map((x) => normalizePhone(x)))];
     if (!p.length || p.includes(null)) return "That doesn't look like a phone number. Send it like 0772 123456.";
     job[key] = p.join(", ");
+  } else if (key === "needed") {
+    if (!/^[1-9]\d?$/.test(v)) return "Send just the number, like 2.";
+    job.needed = v;
+  } else if (key === "subjects") {
+    job.subjects = fullSubjects(v);
   } else if (key === "email") {
     const e = v.split(/[,\s;]+/).filter(Boolean).map(normalizeEmail);
     if (!e.length || e.includes(null)) return "That doesn't look like an email address.";
@@ -503,7 +527,7 @@ export function setField(job: Job, key: keyof Job, input: string): string | null
     if (!u) return "That doesn't look like a web link.";
     job.link = u;
   } else {
-    job[key] = text1(v, key === "title" || key === "employer" ? 160 : key === "location" ? 120 : key === "subjects" ? 300 : 2500);
+    job[key] = text1(v, key === "title" || key === "employer" ? 160 : key === "location" ? 120 : 2500);
   }
   return null;
 }
@@ -595,7 +619,7 @@ async function onCallback(cb: any) {
       return show(row, postedView(row));
     }
     case "l":
-      j.level = val === "P" ? "Primary" : "Secondary";
+      j.level = val === "N" ? "Nursery" : val === "P" ? "Primary" : "Secondary";
       await saveRow(row.id, { details: j, asking: null });
       await ack();
       return show(row, await preview(row));
@@ -617,7 +641,7 @@ async function onCallback(cb: any) {
       if (!field) return ack();
       await ack();
       const back = [{ text: "⬅️ Back", callback_data: `e|${row.id}` }];
-      if (field[0] === "level") return show(row, { text: "Which level is this job?", kb: [[{ text: "Primary", callback_data: `l|${row.id}|P` }, { text: "Secondary", callback_data: `l|${row.id}|S` }], back] });
+      if (field[0] === "level") return show(row, { text: "Which level is this job?", kb: [[{ text: "Nursery", callback_data: `l|${row.id}|N` }, { text: "Primary", callback_data: `l|${row.id}|P` }, { text: "Secondary", callback_data: `l|${row.id}|S` }], back] });
       if (field[0] === "employment_type") return show(row, { text: "Full time or part time?", kb: [[{ text: "Full time", callback_data: `t|${row.id}|F` }, { text: "Part time", callback_data: `t|${row.id}|H` }, { text: "Not stated", callback_data: `t|${row.id}|N` }], back] });
       // One question at a time in a chat, so an answer can't land on another draft.
       await rest(`telegram_jobs?chat_id=eq.${row.chat_id}&asking=not.is.null`, { method: "PATCH", body: JSON.stringify({ asking: null }) });

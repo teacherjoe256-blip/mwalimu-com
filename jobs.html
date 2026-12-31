@@ -219,7 +219,7 @@
         <span class="eyebrow">Mwalimu opportunities</span>
         <h1>Find your next opportunity in education.</h1>
         <p>Browse teaching, school leadership, lecturing and other education vacancies across Uganda. Each listing takes you back to the original notice or application page so you can check the full requirements before applying.</p>
-        <div class="hero-points"><span>Primary & secondary teaching</span><span>School leadership</span><span>Lecturing & education roles</span></div>
+        <div class="hero-points"><span>Nursery, primary & secondary teaching</span><span>School leadership</span><span>Lecturing & education roles</span></div>
       </div>
       <aside class="hero-card">
         <p class="big">Good work deserves a good next step.</p>
@@ -232,14 +232,14 @@
   <main>
     <div class="wrap">
       <div class="section-head">
-        <div><span class="eyebrow">Current vacancies</span><h2>Primary & secondary teaching vacancies</h2><p>Verified teaching opportunities in Uganda. Open a vacancy to see full details and apply.</p></div>
+        <div><span class="eyebrow">Current vacancies</span><h2>Nursery, primary & secondary teaching vacancies</h2><p>Verified teaching opportunities in Uganda. Open a vacancy to see full details and apply.</p></div>
         <div class="count" id="resultCount">Loading vacancies…</div>
       </div>
 
       <section class="filter-panel" aria-label="Filter vacancies">
         <div class="filters">
           <input class="field search" id="jobSearch" type="search" placeholder="Search jobs, schools, organisations…" aria-label="Search vacancies">
-          <select class="field" id="levelFilter" aria-label="Filter by school level"><option value="">All school levels</option><option value="Primary">Primary</option><option value="Secondary">Secondary</option></select>
+          <select class="field" id="levelFilter" aria-label="Filter by school level"><option value="">All school levels</option><option value="Nursery">Nursery</option><option value="Primary">Primary</option><option value="Secondary">Secondary</option></select>
           <select class="field" id="subjectFilter" aria-label="Filter by subject"><option value="">All subjects</option></select>
           <select class="field" id="locationFilter" aria-label="Filter by location"><option value="">All locations</option></select>
           <select class="field" id="typeFilter" aria-label="Filter by employment type"><option value="">Full-time & part-time</option><option value="Full-Time">Full-time</option><option value="Part-Time">Part-time</option></select>
@@ -367,7 +367,7 @@
           .eq("content_type","job")
           .eq("is_published",true)
           .eq("admin_hidden",false)
-          .in("school_level",["Primary","Secondary"])
+          .in("school_level",["Nursery","Primary","Secondary"])
           .order("created_at",{ascending:false})
           .limit(300);
         if (error) throw error;

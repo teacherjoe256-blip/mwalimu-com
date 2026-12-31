@@ -3,6 +3,7 @@
 // gives them. Runs every 12 hours (cron job "mwalimu-auto-education-jobs").
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { contactsFromPage, hasContact, vacancyText } from "../_shared/job-contacts.ts";
+import { fullSubject, mentionsNursery, withoutPrePrimary } from "../_shared/school-terms.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -70,10 +71,10 @@ const MAX_PER_RUN = 30;
 const TIME_BUDGET_MS = 105_000;
 const PARALLEL = 6;
 const TEACHER_ROLE = /\b(teacher|teaching|class teacher|subject teacher|primary teacher|secondary teacher)\b/i;
-const NON_TEACHER_ROLE = /\b(lecturer|professor|headteacher|head teacher|principal|deputy head|school administrator|school manager|education officer|trainer|training officer|curriculum officer|librarian|counsellor|counselor|research fellow|teaching assistant|teacher coach|coach|nursery|early childhood|ecd)\b/i;
+const NON_TEACHER_ROLE = /\b(lecturer|professor|headteacher|head teacher|principal|deputy head|school administrator|school manager|education officer|trainer|training officer|curriculum officer|librarian|counsellor|counselor|research fellow|teaching assistant|teacher coach|coach)\b/i;
 const LEVEL_PRIMARY = /\b(primary|lower primary|upper primary|p[1-7]|year [1-7])\b/i;
 const LEVEL_SECONDARY = /\b(secondary|high school|seed school|o[- ]?level|a[- ]?level|s[1-6])\b/i;
-const SUBJECTS = ["Agriculture","Art","Biology","Business Studies","Chemistry","Computer Studies","CRE","Economics","English","Entrepreneurship","Fine Art","French","Geography","History","ICT","IRE","Kiswahili","Literature","Mathematics","Physics","Physical Education","Religious Education","Science","Social Studies","SST"];
+const SUBJECTS = ["Agriculture","Art","Biology","Business Studies","Chemistry","Computer Studies","CRE","Economics","English","Entrepreneurship","Fine Art","French","Geography","History","ICT","IRE","Kiswahili","Literature","Mathematics","Physics","Physical Education","Religious Education","Science","Social Studies","SST","MTC","Maths"];
 const EXPIRED = /could not find any matching results|this job has expired|vacancy is closed|applications? (are )?closed|no longer accepting applications|position has been filled|job is no longer available|\bexpired\b|\bclosed\s+(?:on\s+)?(?:\d{1,2}|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/i;
 
 function json(data: unknown, status = 200) {
@@ -209,14 +210,20 @@ function extractApplicationUrl(html: string, base: string) {
 }
 
 function schoolLevelFrom(title: string, text: string): string | null {
+  title = withoutPrePrimary(title); text = withoutPrePrimary(text);
+  // The job itself comes before the school's name: "Nursery Teacher job at X Nursery and Primary School".
+  const role = title.split(/\s+(?:job\s+)?at\s+/i)[0];
+  if (mentionsNursery(role) && !LEVEL_PRIMARY.test(role) && !LEVEL_SECONDARY.test(role)) return "Nursery";
   // Prefer explicit level in the vacancy title; do not infer from unrelated footer/site text.
   if (/\b(primary|lower primary|upper primary|p[1-7])\b/i.test(title)) return "Primary";
   if (/\b(secondary|high school|o[- ]?level|a[- ]?level|s[1-6])\b/i.test(title)) return "Secondary";
+  if (mentionsNursery(title)) return "Nursery";
   const head = text.slice(0, 4200);
   const primary = /\b(primary school|primary section|primary department|primary teacher|primary level)\b/i.test(head);
   const secondary = /\b(secondary school|secondary section|secondary department|secondary teacher|secondary level)\b/i.test(head);
   if (primary && !secondary) return "Primary";
   if (secondary && !primary) return "Secondary";
+  if (!primary && !secondary && /\b(nursery|kindergarten|early years|early childhood) (school|section|department|teacher|level)\b/i.test(head)) return "Nursery";
   return null;
 }
 function subjectsFrom(title: string, text: string): string | null {
@@ -226,10 +233,10 @@ function subjectsFrom(title: string, text: string): string | null {
     const term = " " + subject.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim() + " ";
     return combined.includes(term);
   });
-  const unique = [...new Set(found.map(s => s === "CRE" ? "Christian Religious Education" : s === "IRE" ? "Islamic Religious Education" : s))];
+  const unique = [...new Set(found.map(fullSubject))];
   return unique.length ? unique.slice(0, 8).join(", ") : null;
 }
-function qualifiesLevel(level: string | null): boolean { return level === "Primary" || level === "Secondary"; }
+function qualifiesLevel(level: string | null): boolean { return level === "Nursery" || level === "Primary" || level === "Secondary"; }
 
 function qualificationsFrom(text: string) {
   const match = text.match(/(?:Minimum Qualifications|Qualifications|Requirements|Education and Experience|Person Specification)\s*[:\-]?\s*([\s\S]{0,1400})/i);
