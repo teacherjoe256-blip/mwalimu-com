@@ -17,7 +17,7 @@
 //   MISTRAL_API_KEY, GROQ_API_KEY, GEMINI_API_KEY  AI providers (already set for Mwalimu AI)
 
 import { emailsIn, normalizeEmail, normalizePhone, phonesIn, whatsappIn } from "../_shared/job-contacts.ts";
-import { fullSubject, mentionsNursery, SHORT_FORMS_HELP, withoutPrePrimary } from "../_shared/school-terms.ts";
+import { fullSubject, levelFromSubjects, mentionsNursery, SHORT_FORMS_HELP, withoutPrePrimary } from "../_shared/school-terms.ts";
 
 const SITE = "https://mwalimu.site";
 const MAX_BYTES = 15 * 1024 * 1024;
@@ -91,6 +91,17 @@ export function fullSubjects(v: unknown): string | null {
   return text1([...new Set(names)], 300);
 }
 
+// "Phy/Chem, MTC, English" in one advert: Mathematics and English take the level of the other jobs at
+// that school, unless the advert has jobs at more than one level.
+export function shareLevel(jobs: Job[], source: string): Job[] {
+  const levels = [...new Set(jobs.map((j) => j.level).filter(Boolean))];
+  if (levels.length !== 1 || new Set(jobs.map((j) => j.employer)).size > 1) return jobs;
+  const text = withoutPrePrimary(source);
+  const others = [mentionsNursery(text) && "Nursery", /primary|\bp\.?\s?[1-7]\b/i.test(text) && "Primary", /secondary|high school|\bs\.?\s?[1-6]\b|\b[oa][- ]?level/i.test(text) && "Secondary"].filter((x) => x && x !== levels[0]);
+  if (!others.length) for (const j of jobs) j.level ||= levels[0]!;
+  return jobs;
+}
+
 // The number of teachers counts only if it is written in the advert.
 const NUMBER_WORDS = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
 export function checkedNumber(v: unknown, source: string): string | null {
@@ -145,6 +156,7 @@ export function cleanJob(raw: any, source: string, only: boolean): Job {
     together: raw?.one_teacher_for_all_subjects === true,
   };
   job.title = clearTitle(job);
+  job.level ||= levelFromSubjects(job.subjects);
   return job;
 }
 
@@ -375,7 +387,7 @@ Rules:
 - Make a separate entry for each subject or subject combination the advert lists, so "Bio / Chem - 2, MTC - 1" is two entries: "Biology/Chemistry Teacher" and "Mathematics Teacher". Keep subjects that are written together as one combination in one entry. Different schools and different levels are also separate entries. A class teacher job with no subject is one entry. Copy the shared school, place, deadline, requirements and contacts into every entry they apply to.
 - Short forms: ${SHORT_FORMS_HELP}. Use the full names in "title" and "subjects".
 - Only include teaching jobs for nursery, primary or secondary classes. If the advert also lists other staff (cook, matron, driver), leave them out. is_job is false if there is no teaching vacancy.
-- school_level: baby, middle or top class, kindergarten, ECD, pre-primary or a nursery school means Nursery; P1-P7, PLE or a primary school means Primary; S1-S6, O level, A level, UCE, UACE, high school or a secondary school means Secondary. If the advert does not show it, null.
+- school_level: baby, middle or top class, kindergarten, ECD, pre-primary or a nursery school means Nursery; P1-P7, PLE or a primary school means Primary; S1-S6, O level, A level, UCE, UACE, high school or a secondary school means Secondary. If the advert does not show it, null, even if you could guess.
 - deadline: dates are day first. If the year is missing, use the next time that date occurs.
 - Fix capital letters and obvious typing mistakes, and expand short forms such as "Trs" and "Quals". Keep names, numbers, emails and links exactly as written.
 - Leave out "forward this message", group links and adverts for other services.`;
@@ -395,7 +407,7 @@ export async function sortAdvert(source: string): Promise<{ jobs: Job[]; by: str
   if (env("MISTRAL_API_KEY")) tries.push(["mistral-small", chat("https://api.mistral.ai/v1/chat/completions", env("MISTRAL_API_KEY"), "mistral-small-latest")]);
   const { value, by } = await firstThatWorks(tries);
   const raw = value.is_job === false ? [] : value.jobs.slice(0, 15);
-  return { jobs: raw.map((j: any) => cleanJob(j, source, raw.length === 1)).filter((j: Job) => j.title || j.subjects), by };
+  return { jobs: shareLevel(raw.map((j: any) => cleanJob(j, source, raw.length === 1)).filter((j: Job) => j.title || j.subjects), source), by };
 }
 
 // ---------------------------------------------------------------- drafts and previews
@@ -557,6 +569,7 @@ export function setField(job: Job, key: keyof Job, input: string): string | null
     job.needed = v;
   } else if (key === "subjects") {
     job.subjects = fullSubjects(v);
+    job.level ||= levelFromSubjects(job.subjects);
   } else if (key === "email") {
     const e = v.split(/[,\s;]+/).filter(Boolean).map(normalizeEmail);
     if (!e.length || e.includes(null)) return "That doesn't look like an email address.";

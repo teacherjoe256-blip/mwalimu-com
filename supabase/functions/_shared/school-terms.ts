@@ -33,3 +33,13 @@ export const SHORT_FORMS_HELP = "MTC, MTCs, Mtc or Math = Mathematics (one subje
 const NURSERY = /\b(?:pre[- ]?primary|pre[- ]?school|nursery|kindergarten|kinder|ecde?|early (?:childhood|years)|baby class|middle class|top class|day ?care)\b/i;
 export const mentionsNursery = (s: string) => NURSERY.test(s);
 export const withoutPrePrimary = (s: string) => s.replace(/\bpre[- ]?primary\b/gi, "nursery"); // so it isn't taken for primary
+
+// Some subjects are taught at one level only. Mathematics, English, Science, religious education,
+// Agriculture, ICT and languages are taught at both, so they say nothing.
+const SECONDARY_ONLY = /^(?:biology|chemistry|physics|geography|history(?: and political education)?|entrepreneurship(?: education)?|economics|commerce|accounts|accounting|principles of accounts|general paper|literature(?: in english)?|subsidiary (?:mathematics|ict)|technical drawing|food and nutrition|divinity)$/i;
+const PRIMARY_ONLY = /^(?:social studies|literacy|integrated science)$/i;
+export function levelFromSubjects(subjects: string | null): string | null {
+  const names = (subjects || "").split(",").map((x) => x.trim()).filter(Boolean);
+  const secondary = names.some((x) => SECONDARY_ONLY.test(x)), primary = names.some((x) => PRIMARY_ONLY.test(x));
+  return secondary === primary ? null : secondary ? "Secondary" : "Primary";
+}
