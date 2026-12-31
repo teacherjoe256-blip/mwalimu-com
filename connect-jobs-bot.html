@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Connect the Mwalimu Jobs bot</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f1e8;color:#183729;font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:480px;margin:0 auto;padding:32px 16px}.card{background:#fffdf7;border:1px solid #dfe6dc;border-radius:20px;padding:24px 20px}
+h1{font-size:24px;line-height:1.25;margin:0 0 8px}p{margin:0 0 16px;color:#46564d}label{display:block;font-weight:700;margin-bottom:6px}
+input{width:100%;min-height:52px;padding:12px 14px;font:16px ui-monospace,Menlo,Consolas,monospace;border:1px solid #9fb3a5;border-radius:12px;background:#fff;color:#183729}
+input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #b9832f;outline-offset:2px}
+button,.open{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;margin-top:14px;border:0;border-radius:999px;background:#244c3b;color:#fff;font:700 16px system-ui,sans-serif;text-decoration:none;cursor:pointer}
+button:disabled{opacity:.6;cursor:default}.msg{margin:14px 0 0;font-weight:600;color:#8a2f22}.msg:empty{display:none}[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main><div class="card">
+  <form id="form">
+    <h1>Connect the Mwalimu Jobs bot</h1>
+    <p>Paste the token that @BotFather gave you for the new jobs bot. It looks like 1234567890:AAH…</p>
+    <label for="token">Bot token</label>
+    <input id="token" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" required>
+    <button id="save">Save</button>
+    <p class="msg" id="msg" role="alert"></p>
+  </form>
+  <div id="done" hidden>
+    <h1 id="doneTitle" tabindex="-1">The bot is connected</h1>
+    <p>This page is now switched off. Open the bot, tap Start and send it a job advert.</p>
+    <a class="open" id="open">Open the bot</a>
+  </div>
+</div></main>
+<script>
+const $ = id => document.getElementById(id);
+const code = location.hash.slice(1); // after the "#", so it is never sent to the website's logs
+const show = text => { $("msg").textContent = text; };
+if (!/^[A-Za-z0-9_-]{32,64}$/.test(code)) { show("This link is not complete. Open the full link you were sent."); $("save").disabled = true; }
+$("form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const token = $("token").value.trim();
+  if (!/^\d{6,12}:[A-Za-z0-9_-]{30,50}$/.test(token)) return show("That doesn't look like a bot token. Copy the whole line from @BotFather, including the numbers before the colon.");
+  $("save").disabled = true; $("save").textContent = "Saving…"; show("");
+  try {
+    const r = await fetch("https://ilzbxafrtxfurccqdpub.supabase.co/functions/v1/telegram-jobs?action=connect", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code, token }) });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || "It didn't save. Please try again.");
+    $("token").value = ""; $("form").hidden = true; $("done").hidden = false;
+    $("open").href = "https://t.me/" + encodeURIComponent(j.bot); $("doneTitle").focus();
+  } catch (err) {
+    show(err instanceof TypeError ? "Couldn't connect. Check your internet and try again." : err.message);
+    $("save").disabled = false; $("save").textContent = "Save";
+  }
+});
+</script>
+</body>
+</html>

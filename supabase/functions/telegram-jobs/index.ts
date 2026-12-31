@@ -9,8 +9,10 @@
 // Access is shared with the resources bot (telegram-upload): the same administrators
 // (TELEGRAM_ALLOWED_IDS), the same people (telegram_users) and the same invite links table.
 //
+// The bot's token is saved in Vault (encrypted) through the one-time page connect-jobs-bot.html; see
+// supabase/migrations/20261231_jobs_bot_token.sql. A TELEGRAM_JOBS_BOT_TOKEN secret, if set, wins.
+//
 // Secrets (Supabase > Edge Functions > Secrets):
-//   TELEGRAM_JOBS_BOT_TOKEN  token of the Mwalimu Jobs bot from @BotFather
 //   TELEGRAM_ALLOWED_IDS     administrators (already set for the resources bot)
 //   MISTRAL_API_KEY, GROQ_API_KEY, GEMINI_API_KEY  AI providers (already set for Mwalimu AI)
 
@@ -182,7 +184,13 @@ export const looksLikeAdvert = (s: string) => s.length >= 40;
 const env = (k: string) => (typeof Deno !== "undefined" ? Deno.env.get(k) || "" : "");
 const SB_URL = () => env("SUPABASE_URL");
 const SB_KEY = () => env("SUPABASE_SERVICE_ROLE_KEY");
-const TOKEN = () => env("TELEGRAM_JOBS_BOT_TOKEN").trim();
+let savedToken = "", tokenReadAt = 0;
+const TOKEN = () => env("TELEGRAM_JOBS_BOT_TOKEN").trim() || savedToken;
+async function loadToken() { // called at the start of every request; re-read each minute in case it is replaced
+  if (env("TELEGRAM_JOBS_BOT_TOKEN") || (savedToken && Date.now() - tokenReadAt < 60000)) return;
+  savedToken = String((await rest("rpc/get_telegram_jobs_token", { method: "POST", body: "{}" })) || "");
+  tokenReadAt = Date.now();
+}
 const OWNERS = () => new Set(env("TELEGRAM_ALLOWED_IDS").split(/[\s,]+/).filter(Boolean));
 const isOwner = (id: unknown) => id != null && OWNERS().has(String(id));
 const esc = (s: unknown) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -675,10 +683,42 @@ async function setup(): Promise<Response> {
   return Response.json({ ok: hook.ok, bot: me.result.username, webhook: hook.description, administrators: OWNERS().size });
 }
 
+// The one-time page: checks the code and the token, saves the token and connects the bot.
+const PAGE_HEADERS = { "Access-Control-Allow-Origin": SITE, "Access-Control-Allow-Headers": "content-type", "Access-Control-Allow-Methods": "POST", "Cache-Control": "no-store" };
+async function connect(req: Request): Promise<Response> {
+  const reply = (body: unknown, status = 200) => Response.json(body, { status, headers: PAGE_HEADERS });
+  const input = await req.json().catch(() => ({}));
+  const code = String(input?.code || ""), token = String(input?.token || "").trim();
+  if (!/^[A-Za-z0-9_-]{32,64}$/.test(code)) return reply({ ok: false, error: "This link is not valid." }, 403);
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(code));
+  const hash = Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
+  const unused = `bot_setup_codes?code_sha256=eq.${hash}&used_at=is.null&expires_at=gt.${encodeURIComponent(new Date().toISOString())}`;
+  if (!(await rest(`${unused}&select=code_sha256`)).length) return reply({ ok: false, error: "This link has expired or was already used. Ask for a new one." }, 403);
+  if (!/^\d{6,12}:[A-Za-z0-9_-]{30,50}$/.test(token)) return reply({ ok: false, error: "That doesn't look like a bot token." }, 400);
+  if (token.split(":")[0] === env("TELEGRAM_BOT_TOKEN").trim().split(":")[0]) return reply({ ok: false, error: "That token belongs to the resources bot. Create a new bot in @BotFather for jobs and use its token." }, 400);
+  const me = await (await fetch(`https://api.telegram.org/bot${token}/getMe`)).json().catch(() => ({}));
+  if (!me.ok) return reply({ ok: false, error: "Telegram doesn't recognise that token. Copy it again from @BotFather." }, 400);
+  if (!(await rest(unused, { method: "PATCH", body: JSON.stringify({ used_at: new Date().toISOString() }) })).length) return reply({ ok: false, error: "This link was already used." }, 403);
+  try {
+    await rest("rpc/set_telegram_jobs_token", { method: "POST", body: JSON.stringify({ new_token: token }) });
+    savedToken = token; tokenReadAt = Date.now();
+    const done = await (await setup()).json();
+    if (!done.ok) throw new Error(done.error || done.webhook || "setup failed");
+    return reply({ ok: true, bot: done.bot });
+  } catch (e) {
+    console.error("connect failed", (e as Error).message);
+    await rest(`bot_setup_codes?code_sha256=eq.${hash}`, { method: "PATCH", body: JSON.stringify({ used_at: null }) }).catch(() => {}); // the link may be tried again
+    return reply({ ok: false, error: "The token is right, but connecting the bot failed. Please try again." }, 502);
+  }
+}
+
 if (typeof Deno !== "undefined") {
   Deno.serve(async (req) => {
-    if (req.method !== "POST") return new Response("Not found", { status: 404 });
     const action = new URL(req.url).searchParams.get("action");
+    if (action === "connect" && req.method === "OPTIONS") return new Response(null, { status: 204, headers: PAGE_HEADERS });
+    if (req.method !== "POST") return new Response("Not found", { status: 404 });
+    if (action === "connect") return connect(req).catch((e) => { console.error("connect failed", e?.message || e); return Response.json({ ok: false, error: "Something went wrong. Please try again." }, { status: 500, headers: PAGE_HEADERS }); });
+    await loadToken();
     if (action) { // setup and testing, called from the database with the job importer's secret
       const secret = await rest("rpc/get_mwalimu_auto_jobs_cron_secret", { method: "POST", body: "{}" }).catch(() => null);
       if (!secret || String(secret).length < 32 || req.headers.get("x-mwalimu-cron-secret") !== secret) return new Response("Forbidden", { status: 403 });
