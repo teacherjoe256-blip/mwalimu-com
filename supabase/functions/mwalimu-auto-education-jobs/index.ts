@@ -73,7 +73,7 @@ const PARALLEL = 6;
 const TEACHER_ROLE = /\b(teacher|teaching|class teacher|subject teacher|primary teacher|secondary teacher)\b/i;
 const NON_TEACHER_ROLE = /\b(lecturer|professor|headteacher|head teacher|principal|deputy head|school administrator|school manager|education officer|trainer|training officer|curriculum officer|librarian|counsellor|counselor|research fellow|teaching assistant|teacher coach|coach)\b/i;
 const LEVEL_PRIMARY = /\b(primary|lower primary|upper primary|p[1-7]|year [1-7])\b/i;
-const LEVEL_SECONDARY = /\b(secondary|high school|seed school|o[- ]?level|a[- ]?level|s[1-6])\b/i;
+const LEVEL_SECONDARY = /\b(secondary|high school|seed school|[oa][- ]?levels?|s[1-6])\b/i;
 const SUBJECTS = ["Agriculture","Art","Biology","Business Studies","Chemistry","Computer Studies","CRE","Economics","English","Entrepreneurship","Fine Art","French","Geography","History","ICT","IRE","Kiswahili","Literature","Mathematics","Physics","Physical Education","Religious Education","Science","Social Studies","SST","MTC","Maths"];
 const EXPIRED = /could not find any matching results|this job has expired|vacancy is closed|applications? (are )?closed|no longer accepting applications|position has been filled|job is no longer available|\bexpired\b|\bclosed\s+(?:on\s+)?(?:\d{1,2}|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/i;
 
@@ -216,7 +216,7 @@ function schoolLevelFrom(title: string, text: string): string | null {
   if (mentionsNursery(role) && !LEVEL_PRIMARY.test(role) && !LEVEL_SECONDARY.test(role)) return "Nursery";
   // Prefer explicit level in the vacancy title; do not infer from unrelated footer/site text.
   if (/\b(primary|lower primary|upper primary|p[1-7])\b/i.test(title)) return "Primary";
-  if (/\b(secondary|high school|o[- ]?level|a[- ]?level|s[1-6])\b/i.test(title)) return "Secondary";
+  if (/\b(secondary|high school|[oa][- ]?levels?|s[1-6])\b/i.test(title)) return "Secondary";
   if (mentionsNursery(title)) return "Nursery";
   const head = text.slice(0, 4200);
   const primary = /\b(primary school|primary section|primary department|primary teacher|primary level)\b/i.test(head);
@@ -488,19 +488,20 @@ Deno.serve(async (request) => {
           const deadlinePassed = !!deadline && new Date(deadline + "T23:59:59Z").getTime() < Date.now();
           const closed = checked.status === 404 || checked.status === 410 || EXPIRED.test(pageText) || deadlinePassed;
           const currentTitle = String(content.title || "");
-          const level = schoolLevelFrom(currentTitle, pageText);
+          // A level already on record stands: a page that words it differently is no reason to take a job down.
+          const level = schoolLevelFrom(currentTitle, pageText) || content.school_level || null;
           const stillLooksLikeJob = checked.status === 200 && pageText.length > 180 && TEACHER_ROLE.test(currentTitle + " " + pageText) && !NON_TEACHER_ROLE.test(currentTitle) && qualifiesLevel(level);
           const now = new Date().toISOString();
           const patch: Record<string, unknown> = { last_checked_at: now, updated_at: now };
           let logStatus: string;
 
           if (content.admin_hidden === true) {
-            logStatus = closed ? "closed" : "admin_hidden";
+            logStatus = closed ? "expired" : "seen";
           } else if (closed || !stillLooksLikeJob) {
             patch.is_published = false;
-            logStatus = closed ? "closed" : "unverified";
+            logStatus = closed ? "expired" : "rejected";
           } else {
-            logStatus = "verified";
+            logStatus = "published";
             patch.is_published = true;
             patch.application_url = prior.source_url;
             patch.school_level = level;
@@ -520,7 +521,7 @@ Deno.serve(async (request) => {
           rechecked++;
         } catch (error) {
           notes.push("Could not re-check " + prior.source_url + ": " + String((error as any)?.message || error).slice(0, 180));
-          await db.from("mwalimu_auto_jobs_log").update({ status: "verification_error" }).eq("id", prior.id);
+          await db.from("mwalimu_auto_jobs_log").update({ status: "failed" }).eq("id", prior.id);
         }
       }, withinBudget);
     }
