@@ -254,11 +254,16 @@ async function rest(path: string, init: RequestInit = {}) {
   return text ? JSON.parse(text) : null;
 }
 
-async function tg(method: string, body: Record<string, unknown>) {
+async function tg(method: string, body: Record<string, unknown>, again = true): Promise<any> {
   const r = await fetch(`https://api.telegram.org/bot${TOKEN()}/${method}`, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
   });
   const j = await r.json().catch(() => ({}));
+  const wait = Number(j.parameters?.retry_after);
+  if (r.status === 429 && again && wait <= 20) { // too many messages at once, e.g. a flyer with 15 jobs
+    await new Promise((ok) => setTimeout(ok, (wait + 0.5) * 1000));
+    return tg(method, body, false);
+  }
   if (!j.ok && !/message is not modified/.test(j.description || "")) console.error("telegram", method, j.description);
   return j;
 }
@@ -414,7 +419,7 @@ export async function sortAdvert(source: string): Promise<{ jobs: Job[]; by: str
 
 type Row = {
   id: string; chat_id: number; user_id: number; bot_message_id: number | null; source_text: string;
-  details: Job; asking: string | null; status: string; content_id: string | null; updated_at: string;
+  created_at: string; details: Job; asking: string | null; status: string; content_id: string | null; updated_at: string;
 };
 const isId = (id: string) => /^[0-9a-f-]{36}$/.test(id || "");
 const getRow = async (id: string): Promise<Row | null> => isId(id) ? (await rest(`telegram_jobs?id=eq.${id}&select=*`))[0] || null : null;
@@ -472,7 +477,8 @@ async function preview(row: Row) {
   if (!lacks.length) rowKb.push({ text: row.status === "posted" ? "✅ Save changes" : "✅ Post", callback_data: `p|${row.id}` });
   rowKb.push({ text: "✏️ Edit", callback_data: `e|${row.id}` });
   kb.push(rowKb, [row.status === "posted" ? { text: "Cancel changes", callback_data: `b|${row.id}` } : { text: "✖️ Cancel", callback_data: `c|${row.id}` }]);
-  return { text, kb };
+  // Worth a second look before "Post all": a fee, a passed deadline or a possible repeat.
+  return { text, kb, check: notes.some((n) => /^(?:♻️|🚨|⚠️ The deadline)/u.test(n)) };
 }
 
 function postedView(row: Row, live = true) {
@@ -531,7 +537,44 @@ async function takeAdvert(msg: any, source: string, waiting: number | null) {
   });
   if (rows.length > 1) await done(`📋 I found <b>${rows.length} jobs</b> in that advert. Check each one:`);
   else if (waiting) await saveRow(rows[0].id, { bot_message_id: rows[0].bot_message_id = waiting });
-  for (const row of rows) await show(row, await preview(row));
+  let ready = 0, check = 0;
+  for (const row of rows) {
+    const view = await preview(row);
+    if (!missing(row.details).length) ready++;
+    if (view.check) check++;
+    await show(row, view);
+  }
+  if (rows.length < 2) return;
+  const waits = rows.length - ready;
+  await say(chatId, `👆 <b>${rows.length} jobs</b> from this advert.\n\nIf everything is correct, post them all at once. If one is wrong, tap <b>Edit</b> or <b>Cancel</b> on it first.` +
+    (check ? `\n\n⚠️ ${check} of them ${check === 1 ? "has a warning" : "have warnings"} in the preview. Read ${check === 1 ? "it" : "them"} before you post.` : "") +
+    (waits ? `\n\n❗ ${waits} still ${waits === 1 ? "needs" : "need"} a detail and will wait until you add it.` : ""),
+    { reply_markup: { inline_keyboard: [[{ text: "✅ Post all", callback_data: `A|${rows[0].id}` }]] } });
+}
+
+// "Post all": posts every job of the advert that is still waiting, with any edits made since.
+async function postAll(first: Row, chatId: number, messageId: number) {
+  const batch = (): Promise<Row[]> => rest(`telegram_jobs?chat_id=eq.${first.chat_id}&user_id=eq.${first.user_id}&created_at=eq.${encodeURIComponent(first.created_at)}&select=*&order=bot_message_id.asc`);
+  const edit = (text: string, kb: unknown[][] = []) => tg("editMessageText", { chat_id: chatId, message_id: messageId, text, parse_mode: "HTML", link_preview_options: { is_disabled: true }, reply_markup: { inline_keyboard: kb } });
+  const drafts = (await batch()).filter((x) => x.status === "draft");
+  if (drafts.length) await edit("⏳ Posting…");
+  const posted: Row[] = [];
+  let failed = 0;
+  for (const row of drafts) {
+    if (missing(row.details).length) continue;
+    try { if (!(await publish(row))) posted.push(row); } catch (e) { failed++; console.error("post all", (e as Error).message); }
+  }
+  const all = await batch();
+  const left = all.filter((x) => x.status === "draft");
+  const live = all.filter((x) => x.status === "posted");
+  await edit([
+    // The whole advert, not just this tap: a double tap shares the work between two runs.
+    !live.length ? "<b>Nothing is posted yet</b>" : left.length ? `✅ <b>${live.length} of ${live.length + left.length} jobs posted</b>` : `✅ <b>${live.length === 1 ? "The job is" : `All ${live.length} jobs are`} posted</b>`,
+    ...live.map((x) => `• <a href="${esc(`${SITE}/jobs/${slugFor(x.details.title!, x.content_id!)}`)}">${esc(x.details.title)}</a>`),
+    ...(left.length ? ["", `❗ <b>Not posted yet:</b>`, ...left.map((x) => `• ${esc(x.details.title || "No title")}${missing(x.details).length ? `: needs ${esc(missing(x.details).join("; "))}` : ""}`)] : []),
+    ...(failed ? ["", "Something went wrong with some of them. Tap the button to try again."] : left.length ? ["", "Add what is missing in the previews above, then tap the button again."] : []),
+  ].join("\n"), left.length ? [[{ text: "✅ Post the rest", callback_data: `A|${first.id}` }]] : []);
+  for (const row of posted) await show(row, postedView(row)); // last, so a slow chat never delays posting
 }
 
 async function onFile(msg: any, fileId: string, mime: string, size: number) {
@@ -659,6 +702,7 @@ async function onCallback(cb: any) {
   const row = await getRow(id);
   if (!row) return ack("This job is no longer available.");
   if (String(row.user_id) !== String(cb.from?.id)) return ack("Not authorised.");
+  if (op === "A") { await ack("Posting…"); return postAll(row, cb.message.chat.id, cb.message.message_id); } // before the checks below: they are about one job
   row.bot_message_id = cb.message?.message_id ?? row.bot_message_id;
   if (row.status === "cancelled" || row.status === "posting") return ack(row.status === "posting" ? "Posting…" : "This one was cancelled.");
   const j = row.details;
