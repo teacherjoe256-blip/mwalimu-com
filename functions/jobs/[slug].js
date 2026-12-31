@@ -6,7 +6,7 @@ import {
   niceDate, isoDate, page, htmlResponse, redirect, notFound, errorPage,
 } from '../_lib/site.js';
 
-const FIELDS = 'id,title,summary,body,link_url,employer,location,deadline,employment_type,qualifications,application_url,source_url,source_name,posted_at,last_checked_at,created_at,updated_at,school_level,subjects,roles';
+const FIELDS = 'id,title,summary,body,link_url,employer,location,deadline,employment_type,qualifications,application_url,source_url,source_name,posted_at,last_checked_at,created_at,updated_at,school_level,subjects,roles,contact_email,contact_phone,contact_whatsapp,how_to_apply';
 
 // Boilerplate that job-board scrapers pick up around the real vacancy text.
 const JUNK = [
@@ -35,6 +35,18 @@ export function jobLocation(job) {
   const m = oneLine(job.body).match(/\bLocation\s+([A-Z][A-Za-z' .-]{1,40}?)\s+(?:Country|Contract|Job category|Deadline)\b/);
   return m ? m[1].trim() : '';
 }
+
+// "a, b" columns → only values that are safe to put in a mailto:, tel: or wa.me link.
+const list = (value, ok) => String(value || '').split(',').map(s => s.trim()).filter(s => ok.test(s));
+export function jobContacts(job) {
+  return {
+    emails: list(job.contact_email, /^[^\s@<>"'?&]+@[^\s@<>"'?&]+\.[a-z]{2,}$/i),
+    phones: list(job.contact_phone, /^\+\d{9,15}$/),
+    whatsapp: list(job.contact_whatsapp, /^\+\d{9,15}$/),
+  };
+}
+// +256772123456 → 0772 123456, the way numbers are written in Uganda.
+export const nicePhone = p => /^\+256\d{9}$/.test(p) ? `0${p.slice(4, 7)} ${p.slice(7)}` : p;
 
 const TYPE_MAP = { 'full-time': 'FULL_TIME', 'full time': 'FULL_TIME', 'part-time': 'PART_TIME', 'part time': 'PART_TIME', contract: 'CONTRACTOR', temporary: 'TEMPORARY', internship: 'INTERN', volunteer: 'VOLUNTEER' };
 function schemaType(value) {
@@ -72,6 +84,10 @@ export async function onRequestGet({ params }) {
   const applyUrl = safeUrl(job.application_url) || sourceUrl;
   const details = paragraphs(cleanJobText(job.body)).filter(p => !/^Qualifications and requirements:/i.test(p));
   const qualifications = cleanJobText(job.qualifications);
+  const { emails, phones, whatsapp } = jobContacts(job);
+  const hasContacts = emails.length + phones.length + whatsapp.length > 0;
+  const mailto = e => `mailto:${e}?subject=${encodeURIComponent(`Application: ${job.title}`)}`;
+  const waLink = p => `https://wa.me/${p.slice(1)}?text=${encodeURIComponent(`Hello, I saw the ${job.title} vacancy on Mwalimu.site and I would like to apply.`)}`;
   const posted = job.posted_at || job.created_at;
 
   const intro = `${employer || 'A school'} ${closed ? 'was recruiting' : 'is recruiting'} a ${job.title}${location ? ` in ${location}` : ''}, Uganda` +
@@ -132,14 +148,23 @@ export async function onRequestGet({ params }) {
     ${job.roles ? `<h2>Roles and responsibilities</h2><p>${esc(oneLine(job.roles))}</p>` : ''}
     ${details.length ? `<h2>Vacancy details</h2>${details.map(p => `<p>${esc(p)}</p>`).join('')}` : ''}
     <h2>How to apply</h2>
-    <p>Open the original vacancy notice to confirm the full requirements and application steps, then apply directly to the employer${job.deadline ? ` before ${esc(niceDate(job.deadline))}` : ''}.</p>
+    ${job.how_to_apply ? `<p>${esc(oneLine(job.how_to_apply))}</p>` : ''}
+    ${hasContacts ? `${job.how_to_apply ? '' : `<p>Contact ${esc(employer || 'the school')} directly${job.deadline && !closed ? ` before ${esc(niceDate(job.deadline))}` : ''}.</p>`}
+    <dl class="facts">
+      ${emails.length ? `<div><dt>Email</dt><dd>${emails.map(e => `<a href="${esc(mailto(e))}" style="overflow-wrap:anywhere">${esc(e)}</a>`).join('<br>')}</dd></div>` : ''}
+      ${phones.length ? `<div><dt>Phone</dt><dd>${phones.map(p => `<a href="tel:${esc(p)}">${esc(nicePhone(p))}</a>`).join('<br>')}</dd></div>` : ''}
+      ${whatsapp.length ? `<div><dt>WhatsApp</dt><dd>${whatsapp.map(p => `<a href="${esc(waLink(p))}" target="_blank" rel="noopener nofollow">${esc(nicePhone(p))}</a>`).join('<br>')}</dd></div>` : ''}
+    </dl>` : applyUrl ? `<p>Open the ${sourceUrl ? 'original vacancy notice' : 'application page'} to confirm the full requirements and application steps, then apply directly to the employer${job.deadline ? ` before ${esc(niceDate(job.deadline))}` : ''}.</p>` : ''}
     <div class="notice"><strong>Stay safe:</strong> genuine schools never ask teachers to pay to be shortlisted or interviewed. Check every vacancy with the employer before sending money or documents.</div>
   </article>
   <aside>
     <div class="card">
       <dl class="facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
-      ${!closed && applyUrl ? `<a class="btn" href="${esc(applyUrl)}" target="_blank" rel="noopener nofollow">Apply / view vacancy ↗</a>` : ''}
-      ${sourceUrl && sourceUrl !== applyUrl ? `<a class="btn secondary" href="${esc(sourceUrl)}" target="_blank" rel="noopener nofollow">Original notice ↗</a>` : ''}
+      ${!closed && emails.length ? `<a class="btn" href="${esc(mailto(emails[0]))}">Apply by email</a>` : ''}
+      ${!closed && whatsapp.length ? `<a class="btn" href="${esc(waLink(whatsapp[0]))}" target="_blank" rel="noopener nofollow">Apply on WhatsApp</a>` : ''}
+      ${!closed && phones.length ? `<a class="btn${emails.length + whatsapp.length ? ' secondary' : ''}" href="tel:${esc(phones[0])}">Call ${esc(nicePhone(phones[0]))}</a>` : ''}
+      ${!closed && applyUrl && (!hasContacts || applyUrl !== sourceUrl) ? `<a class="btn${hasContacts ? ' secondary' : ''}" href="${esc(applyUrl)}" target="_blank" rel="noopener nofollow">${sourceUrl ? 'Apply / view vacancy' : 'Apply online'} ↗</a>` : ''}
+      ${sourceUrl && (sourceUrl !== applyUrl || (hasContacts && !closed)) ? `<a class="btn secondary" href="${esc(sourceUrl)}" target="_blank" rel="noopener nofollow">Original notice ↗</a>` : ''}
       <a class="btn secondary" href="/jobs">All teaching jobs</a>
       <a class="btn secondary" href="/community">Get job alerts on WhatsApp</a>
     </div>

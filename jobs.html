@@ -296,15 +296,23 @@
       if (Number.isNaN(d.getTime())) return "Not stated";
       return new Intl.DateTimeFormat("en-UG",{day:"numeric",month:"short",year:"numeric"}).format(d);
     }
+    const contactList = (value, ok) => String(value || "").split(",").map(x=>x.trim()).filter(x=>ok.test(x));
+    const nicePhone = p => /^\+256\d{9}$/.test(p) ? "0" + p.slice(4,7) + " " + p.slice(7) : p;
     function buildCard(job) {
+      const emails = contactList(job.contact_email, /^[^\s@<>"'?&]+@[^\s@<>"'?&]+\.[a-z]{2,}$/i);
+      const phones = contactList(job.contact_phone, /^\+\d{9,15}$/);
+      const whatsapp = contactList(job.contact_whatsapp, /^\+\d{9,15}$/);
+      const hasContacts = emails.length + phones.length + whatsapp.length > 0;
+      const mailto = e => "mailto:" + e + "?subject=" + encodeURIComponent("Application: " + job.title);
+      const waLink = p => "https://wa.me/" + p.slice(1) + "?text=" + encodeURIComponent("Hello, I saw the " + job.title + " vacancy on Mwalimu.site and I would like to apply.");
       const sourceUrl = safeUrl(job.source_url) || safeUrl(job.link_url);
       const applicationUrl = safeUrl(job.application_url) || sourceUrl;
       const posted = job.posted_at ? "Posted " + formatDate(job.posted_at) : "";
       const lastChecked = job.last_checked_at ? "Last checked " + formatDate(job.last_checked_at) : "Manually added";
-      const deadline = job.deadline ? "Apply by " + formatDate(job.deadline) : "Check original notice for deadline";
+      const deadline = job.deadline ? "Apply by " + formatDate(job.deadline) : sourceUrl ? "Check original notice for deadline" : "Not stated";
       const subjects = (job.subjects || "Subject not specified").split(",").map(x=>x.trim()).filter(Boolean);
       const detailsId = "job-details-" + job.id;
-      const qualification = job.qualifications || "Review the original vacancy notice for the full qualifications and requirements.";
+      const qualification = job.qualifications || (sourceUrl ? "Review the original vacancy notice for the full qualifications and requirements." : "Not stated. Ask the school.");
       const hasSeparateApply = applicationUrl && sourceUrl && applicationUrl !== sourceUrl;
       const pageUrl = window.mwItemUrl ? window.mwItemUrl("jobs", job.title, job.id) : "";
       return `<article class="job-card compact-job">
@@ -318,9 +326,13 @@
           <div class="detail-row"><strong>Qualifications</strong><span>${esc(qualification)}</span></div>
           ${job.roles?`<div class="detail-row"><strong>Roles</strong><span>${esc(job.roles)}</span></div>`:""}
           <div class="detail-row"><strong>Deadline</strong><span>${esc(deadline)}</span></div>
+          ${job.how_to_apply?`<div class="detail-row"><strong>How to apply</strong><span>${esc(job.how_to_apply)}</span></div>`:""}
+          ${emails.length?`<div class="detail-row"><strong>Email</strong><span style="overflow-wrap:anywhere">${emails.map(e=>`<a href="${esc(mailto(e))}">${esc(e)}</a>`).join(", ")}</span></div>`:""}
+          ${phones.length?`<div class="detail-row"><strong>Phone</strong><span>${phones.map(p=>`<a href="tel:${esc(p)}">${esc(nicePhone(p))}</a>`).join(", ")}</span></div>`:""}
+          ${whatsapp.length?`<div class="detail-row"><strong>WhatsApp</strong><span>${whatsapp.map(p=>`<a href="${esc(waLink(p))}" target="_blank" rel="noopener noreferrer">${esc(nicePhone(p))}</a>`).join(", ")}</span></div>`:""}
           <div class="detail-row"><strong>Source</strong><span>${esc(job.source_name || "Original vacancy notice")}</span></div>
           <div class="detail-row"><strong>Verification</strong><span>${esc(lastChecked)}</span></div>
-          <div class="job-actions">${pageUrl?`<a class="job-btn secondary" href="${esc(pageUrl)}">Full vacancy page</a>`:""}${sourceUrl?`<a class="job-btn secondary" href="${esc(sourceUrl)}" target="_blank" rel="noopener noreferrer">Original notice ↗</a>`:""}${applicationUrl?`<a class="job-btn primary" href="${esc(applicationUrl)}" target="_blank" rel="noopener noreferrer">${hasSeparateApply?"Apply here ↗":"View vacancy ↗"}</a>`:""}</div>
+          <div class="job-actions">${pageUrl?`<a class="job-btn secondary" href="${esc(pageUrl)}">Full vacancy page</a>`:""}${sourceUrl?`<a class="job-btn secondary" href="${esc(sourceUrl)}" target="_blank" rel="noopener noreferrer">Original notice ↗</a>`:""}${emails.length?`<a class="job-btn primary" href="${esc(mailto(emails[0]))}">Email</a>`:""}${whatsapp.length?`<a class="job-btn primary" href="${esc(waLink(whatsapp[0]))}" target="_blank" rel="noopener noreferrer">WhatsApp</a>`:""}${phones.length?`<a class="job-btn primary" href="tel:${esc(phones[0])}">Call</a>`:""}${applicationUrl&&(!hasContacts||applicationUrl!==sourceUrl)?`<a class="job-btn ${hasContacts?"secondary":"primary"}" href="${esc(applicationUrl)}" target="_blank" rel="noopener noreferrer">${hasSeparateApply||!sourceUrl?"Apply here ↗":"View vacancy ↗"}</a>`:""}</div>
         </div>
       </article>`;
     }
@@ -351,7 +363,7 @@
     async function loadJobs() {
       try {
         const {data,error} = await db.from("mwalimu_site_content")
-          .select("id,title,summary,body,link_url,employer,location,deadline,employment_type,qualifications,application_url,source_url,source_name,posted_at,last_checked_at,created_at,updated_at,is_auto_imported,school_level,subjects,roles")
+          .select("id,title,summary,body,link_url,employer,location,deadline,employment_type,qualifications,application_url,source_url,source_name,posted_at,last_checked_at,created_at,updated_at,is_auto_imported,school_level,subjects,roles,contact_email,contact_phone,contact_whatsapp,how_to_apply")
           .eq("content_type","job")
           .eq("is_published",true)
           .eq("admin_hidden",false)
