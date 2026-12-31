@@ -114,7 +114,9 @@ function linkIn(v: unknown, source: string): string | null {
 // Turns the AI's answer into clean fields. `only` is true when the advert holds a single job:
 // then contacts the AI overlooked are added from the text.
 export function cleanJob(raw: any, source: string, only: boolean): Job {
-  const allPhones = phonesIn(source), allEmails = emailsIn(source);
+  const allPhones = phonesIn(source);
+  // Picture readers may repeat a line cut short: "jobs@school.ac" next to "jobs@school.ac.ug".
+  const allEmails = emailsIn(source).filter((e, _, all) => !all.some((o) => o !== e && o.startsWith(e)));
   let phones = words(raw?.phones).flatMap((p) => phonesIn(p).concat(normalizePhone(p) || [])).filter((p) => allPhones.includes(p));
   let emails = words(raw?.emails).map(normalizeEmail).filter((e): e is string => !!e && allEmails.includes(e));
   let wa = words(raw?.whatsapp).flatMap((p) => phonesIn(p).concat(normalizePhone(p) || [])).filter((p) => allPhones.includes(p));
@@ -124,9 +126,11 @@ export function cleanJob(raw: any, source: string, only: boolean): Job {
   const saidWhatsapp = whatsappIn(source, allPhones);
   wa = [...new Set(wa.concat(saidWhatsapp.filter((p) => only || phones.includes(p))))].filter((p) => saidWhatsapp.includes(p) || /whats\s?app|watsapp/i.test(source));
   const type = String(raw?.employment_type ?? "").toLowerCase();
+  const title = String(raw?.title ?? ""); // "Middle Class Teacher" is nursery whatever the AI says
+  const nursery = mentionsNursery(title) && !/\b(?:primary|secondary|p\.?\s?[1-7]|s\.?\s?[1-6])\b/i.test(withoutPrePrimary(title));
   return {
     title: text1(raw?.title, 160), employer: text1(raw?.employer, 160), location: text1(raw?.location, 120),
-    level: normalizeLevel(raw?.school_level), subjects: fullSubjects(raw?.subjects),
+    level: nursery ? "Nursery" : normalizeLevel(raw?.school_level), subjects: fullSubjects(raw?.subjects),
     needed: checkedNumber(raw?.teachers_needed, source),
     employment_type: /part/.test(type) ? "Part-Time" : /full/.test(type) ? "Full-Time" : null,
     qualifications: text1(raw?.qualifications, 2500), roles: text1(raw?.roles, 2500),
@@ -284,7 +288,7 @@ async function firstThatWorks<T>(tries: [string, () => Promise<T>][]): Promise<{
   throw new Error(errors.join(" | ") || "no AI service is set up");
 }
 
-const TRANSCRIBE = "Copy out every word of text in this job advert exactly as written, line by line. Copy phone numbers, emails and dates digit by digit. Do not add, correct, translate or summarise anything. Reply with the text only. If there is no text, reply NO TEXT.";
+const TRANSCRIBE = "Copy out every word of text in this job advert exactly as written, line by line. Write each line once. Copy phone numbers, emails and dates digit by digit. Do not add, correct, translate or summarise anything. Reply with the text only. If there is no text, reply NO TEXT.";
 
 export async function readFlyer(bytes: Uint8Array, mime: string) {
   const data = `data:${mime};base64,${toBase64(bytes)}`;
@@ -294,7 +298,13 @@ export async function readFlyer(bytes: Uint8Array, mime: string) {
     return s;
   };
   const tries: [string, () => Promise<string>][] = [];
-  const mistral = env("MISTRAL_API_KEY"), gemini = env("GEMINI_API_KEY");
+  const mistral = env("MISTRAL_API_KEY"), gemini = env("GEMINI_API_KEY"), groq = env("GROQ_API_KEY");
+  // Most PDFs already contain their text; only scanned ones need an AI service.
+  if (mime === "application/pdf") tries.push(["pdf-text", async () => {
+    const { extractText, getDocumentProxy } = await import("npm:unpdf@3.1.1");
+    const pdf = await getDocumentProxy(bytes.slice()); // a copy: the reader takes over the memory it is given
+    return need((await extractText(pdf, { mergePages: false })).text.slice(0, 5).join("\n\n"));
+  }]);
   if (mistral) {
     tries.push(["mistral-ocr", async () => {
       const document = mime === "application/pdf" ? { type: "document_url", document_url: data } : { type: "image_url", image_url: data };
@@ -309,6 +319,13 @@ export async function readFlyer(bytes: Uint8Array, mime: string) {
       return need(j.choices?.[0]?.message?.content);
     }]);
   }
+  if (groq && mime !== "application/pdf") tries.push(["groq-vision", async () => {
+    const j = await post("https://api.groq.com/openai/v1/chat/completions", { Authorization: `Bearer ${groq}` }, {
+      model: "qwen/qwen3.8-27b", temperature: 0, max_completion_tokens: 3000, reasoning_effort: "none",
+      messages: [{ role: "user", content: [{ type: "text", text: TRANSCRIBE }, { type: "image_url", image_url: { url: data } }] }],
+    }, 45000);
+    return need(String(j.choices?.[0]?.message?.content || "").replace(/<think>[\s\S]*?<\/think>/g, ""));
+  }]);
   if (gemini) tries.push(["gemini", async () => {
     const j = await post("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent", { "x-goog-api-key": gemini }, {
       contents: [{ parts: [{ text: TRANSCRIBE }, { inline_data: { mime_type: mime, data: data.split(",")[1] } }] }], generationConfig: { temperature: 0 },
@@ -351,7 +368,8 @@ export async function sortAdvert(source: string): Promise<{ jobs: Job[]; by: str
     return out;
   };
   const tries: [string, () => Promise<any>][] = [];
-  if (env("GROQ_API_KEY")) tries.push(["groq", chat("https://api.groq.com/openai/v1/chat/completions", env("GROQ_API_KEY"), "openai/gpt-oss-120b", { reasoning_effort: "low", max_completion_tokens: 6000 })]);
+  if (env("GROQ_API_KEY")) tries.push(["groq", chat("https://api.groq.com/openai/v1/chat/completions", env("GROQ_API_KEY"), "openai/gpt-oss-120b", { reasoning_effort: "low", max_completion_tokens: 4500 })]);
+  if (env("GROQ_API_KEY")) tries.push(["groq-small", chat("https://api.groq.com/openai/v1/chat/completions", env("GROQ_API_KEY"), "openai/gpt-oss-20b", { reasoning_effort: "low", max_completion_tokens: 4500 })]); // has its own limits, for when the first is busy
   if (env("MISTRAL_API_KEY")) tries.push(["mistral", chat("https://api.mistral.ai/v1/chat/completions", env("MISTRAL_API_KEY"), "mistral-medium-latest")]);
   if (env("MISTRAL_API_KEY")) tries.push(["mistral-small", chat("https://api.mistral.ai/v1/chat/completions", env("MISTRAL_API_KEY"), "mistral-small-latest")]);
   const { value, by } = await firstThatWorks(tries);
