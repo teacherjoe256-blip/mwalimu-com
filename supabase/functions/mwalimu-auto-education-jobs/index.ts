@@ -1,0 +1,544 @@
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-mwalimu-cron-secret",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+const SOURCES = [
+  {
+    name: "Great Uganda Jobs — Education / Academic / Teaching",
+    url: "https://www.greatugandajobs.com/search-job/newest-jobs/category-education-academic-teaching-jobs-in-uganda-19",
+    matches: (url: URL) => url.hostname.endsWith("greatugandajobs.com") && /\/(?:employers|jobs|search-job)\/job-detail\/job-/i.test(url.pathname),
+  },
+  {
+    name: "Fuzu — Teaching and Training",
+    url: "https://www.fuzu.com/uganda/job/teaching-training",
+    matches: (url: URL) => url.hostname.endsWith("fuzu.com") && url.pathname.startsWith("/job/"),
+  },
+  {
+    name: "SchoolGuide Uganda — Teaching and School Jobs",
+    url: "https://schoolguide.co.ug/jobs",
+    matches: (url: URL) => url.hostname === "schoolguide.co.ug" && /\/job\/[a-z0-9-]+/i.test(url.pathname),
+  },
+  {
+    name: "SeriousTeachers — Uganda teaching vacancies",
+    url: "https://www.seriousteachers.com/jobs/0/158/teaching-job-offers-from-uganda",
+    matches: (url: URL) => url.hostname.endsWith("seriousteachers.com") && /\/job_details\/[0-9]+\//i.test(url.pathname),
+  },
+  {
+    name: "Uganda Rural Fund — direct school recruitment",
+    url: "https://www.ugandaruralfund.org/volunteer/job-opportunities/",
+    matches: (url: URL) => url.hostname === "ugandaruralfund.org" && /job-opportunities/i.test(url.pathname),
+  },
+
+  {
+    name: "AfriCareers — Uganda Teaching Jobs",
+    url: "https://www.africareers.net/categories/teaching-jobs",
+    matches: (url: URL) => url.hostname.endsWith("africareers.net") && url.pathname.startsWith("/jobs/"),
+  },
+  {
+    name: "BrighterMonday Uganda — Education",
+    url: "https://www.brightermonday.co.ug/jobs/education",
+    matches: (url: URL) => url.hostname === "www.brightermonday.co.ug" && url.pathname.startsWith("/listings/"),
+  },
+  {
+    name: "LinkedIn — Public Uganda Teacher Job Listings",
+    url: "https://www.linkedin.com/jobs/search/?keywords=teacher&location=Uganda",
+    matches: (url: URL) => url.hostname.endsWith("linkedin.com") && url.pathname.startsWith("/jobs/view/"),
+  },
+  {
+    name: "X — Public Uganda Teaching Vacancy Posts",
+    url: "https://x.com/search?q=teacher%20vacancy%20Uganda%20(school%20OR%20primary%20OR%20secondary)&src=typed_query&f=live",
+    matches: (url: URL) => url.hostname === "x.com" && url.pathname.includes("/status/"),
+  },
+  {
+    name: "7Hills International School — Careers",
+    url: "https://7hillskampala.com/careers/",
+    matches: (url: URL) => url.hostname === "7hillskampala.com" && (url.pathname.includes("teaching-opportunities") || url.pathname.includes("ict-and-mathematics-teaching-opportunities")),
+  },
+];
+
+const MAX_PER_RUN = 30;
+const TEACHER_ROLE = /\b(teacher|teaching|class teacher|subject teacher|primary teacher|secondary teacher)\b/i;
+const NON_TEACHER_ROLE = /\b(lecturer|professor|headteacher|head teacher|principal|deputy head|school administrator|school manager|education officer|trainer|training officer|curriculum officer|librarian|counsellor|counselor|research fellow|teaching assistant|teacher coach|coach|nursery|early childhood|ecd)\b/i;
+const LEVEL_PRIMARY = /\b(primary|lower primary|upper primary|p[1-7]|year [1-7])\b/i;
+const LEVEL_SECONDARY = /\b(secondary|high school|seed school|o[- ]?level|a[- ]?level|s[1-6])\b/i;
+const SUBJECTS = ["Agriculture","Art","Biology","Business Studies","Chemistry","Computer Studies","CRE","Economics","English","Entrepreneurship","Fine Art","French","Geography","History","ICT","IRE","Kiswahili","Literature","Mathematics","Physics","Physical Education","Religious Education","Science","Social Studies","SST"];
+const EXPIRED = /this job has expired|vacancy is closed|applications? (are )?closed|no longer accepting applications|position has been filled|job is no longer available|\bexpired\b|\bclosed\s+(?:on\s+)?(?:\d{1,2}|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/i;
+
+function json(data: unknown, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { ...CORS, "Content-Type": "application/json" },
+  });
+}
+
+function cleanHtml(input: string) {
+  return input
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;|&#160;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function canonical(raw: string, base: string): string | null {
+  try {
+    const u = new URL(raw, base);
+    if (u.protocol !== "https:") return null;
+    u.hash = "";
+    u.hostname = u.hostname.toLowerCase().replace(/^www\./, "");
+    u.search = "";
+    return u.toString();
+  } catch {
+    return null;
+  }
+}
+
+function parseDateValue(value: string): string | null {
+  const cleaned = value.replace(/(\d+)(st|nd|rd|th)/gi, "$1").replace(/[.,]/g, " ").replace(/\s+/g, " ").trim();
+  const parsed = new Date(cleaned);
+  return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString().slice(0, 10);
+}
+
+function extractDate(text: string): string | null {
+  const labels = ["Deadline of this Job", "Application Deadline", "Closing Date", "Apply by", "Deadline", "validThrough", "valid_through"];
+  const datePattern = /(20\d{2}-\d{2}-\d{2}(?:T[0-9:.+\-Z]+)?|(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)?\s*,?\s*[A-Za-z]{3,9}\s+\d{1,2},?\s+20\d{2}|\d{1,2}(?:st|nd|rd|th)?\s+[A-Za-z]{3,9}\s+20\d{2})/i;
+  for (const label of labels) {
+    const index = text.toLowerCase().indexOf(label.toLowerCase());
+    if (index < 0) continue;
+    const after = text.slice(index + label.length, index + label.length + 220);
+    const match = after.match(datePattern);
+    if (match?.[1]) {
+      const parsed = parseDateValue(match[1]);
+      if (parsed) return parsed;
+    }
+  }
+  return null;
+}
+
+function extractCandidates(html: string, source: typeof SOURCES[number]) {
+  const found: Array<{ url: string; title: string; context: string }> = [];
+  const anchors = /<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+  let match: RegExpExecArray | null;
+  while ((match = anchors.exec(html)) !== null) {
+    const urlText = canonical(match[1], source.url);
+    const title = cleanHtml(match[2]);
+    if (!urlText || !title || !TEACHER_ROLE.test(title)) continue;
+    const parsed = new URL(urlText);
+    if (!source.matches(parsed)) continue;
+    const start = Math.max(0, match.index - 700);
+    const end = Math.min(html.length, anchors.lastIndex + 1400);
+    found.push({ url: urlText, title: title.slice(0, 180), context: cleanHtml(html.slice(start, end)) });
+  }
+  return found;
+}
+
+async function fetchPage(url: string) {
+  const response = await fetch(url, {
+    redirect: "follow",
+    headers: {
+      "User-Agent": "Mozilla/5.0 (compatible; MwalimuJobsBot/1.2; +https://mwalimu.site)",
+      "Accept": "text/html,application/xhtml+xml",
+    },
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!response.ok && response.status !== 404 && response.status !== 410) {
+    throw new Error("HTTP " + response.status + " for " + url);
+  }
+  const type = response.headers.get("content-type") || "";
+  if (response.ok && type && !/text\/html|application\/xhtml|text\/plain/i.test(type)) {
+    throw new Error("Unsupported content type: " + type);
+  }
+  return { html: response.ok ? await response.text() : "", finalUrl: response.url, status: response.status };
+}
+
+function employerFrom(title: string, context: string) {
+  const fromTitle = title.match(/\bjob at\s+(.+)$/i)?.[1]?.trim()
+    || title.match(/\bat\s+(.+?)(?:\s*\|\s*(?:Fuzu|SchoolGuide))?$/i)?.[1]?.trim();
+  if (fromTitle) return fromTitle.slice(0, 180);
+  const fromContext = context.match(/(?:Jobs at|Employer|Company)\s*[:\-]\s*([^|.\n]{2,100})/i)?.[1]?.trim();
+  return fromContext ? fromContext.slice(0, 180) : null;
+}
+
+function extractApplicationUrl(html: string, base: string) {
+  const anchors = /<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+  let match: RegExpExecArray | null;
+  while ((match = anchors.exec(html)) !== null) {
+    const label = cleanHtml(match[2]).toLowerCase();
+    if (!/(apply now|submit your application|submit application|apply for this job|application form|view & apply)/i.test(label)) continue;
+    let url: string;
+    try {
+      const parsedUrl = new URL(match[1], base);
+      if (parsedUrl.protocol !== "https:") continue;
+      url = parsedUrl.toString();
+    } catch { continue; }
+    if (/\/(?:login|sign-in|onboarding)(?:\/|$)/i.test(new URL(url).pathname)) continue;
+    return url;
+  }
+  return base;
+}
+
+function schoolLevelFrom(title: string, text: string): string | null {
+  // Prefer explicit level in the vacancy title; do not infer from unrelated footer/site text.
+  if (/\b(primary|lower primary|upper primary|p[1-7])\b/i.test(title)) return "Primary";
+  if (/\b(secondary|high school|o[- ]?level|a[- ]?level|s[1-6])\b/i.test(title)) return "Secondary";
+  const head = text.slice(0, 4200);
+  const primary = /\b(primary school|primary section|primary department|primary teacher|primary level)\b/i.test(head);
+  const secondary = /\b(secondary school|secondary section|secondary department|secondary teacher|secondary level)\b/i.test(head);
+  if (primary && !secondary) return "Primary";
+  if (secondary && !primary) return "Secondary";
+  return null;
+}
+function subjectsFrom(title: string, text: string): string | null {
+  const combined = " " + (title + " " + text.slice(0, 10000)).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim() + " ";
+  // Match whole subject names, not substrings (e.g. "Art" must not match "part").
+  const found = SUBJECTS.filter(subject => {
+    const term = " " + subject.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim() + " ";
+    return combined.includes(term);
+  });
+  const unique = [...new Set(found.map(s => s === "CRE" ? "Christian Religious Education" : s === "IRE" ? "Islamic Religious Education" : s))];
+  return unique.length ? unique.slice(0, 8).join(", ") : null;
+}
+function qualifiesLevel(level: string | null): boolean { return level === "Primary" || level === "Secondary"; }
+
+function qualificationsFrom(text: string) {
+  const match = text.match(/(?:Minimum Qualifications|Qualifications|Requirements|Education and Experience|Person Specification)\s*[:\-]?\s*([\s\S]{0,1400})/i);
+  return match?.[1]?.slice(0, 1200).trim() || null;
+}
+
+function postedDateFrom(text: string) {
+  const raw = text.match(/Posted\s*:\s*([A-Za-z0-9, ]{5,35})/i)?.[1]?.trim();
+  if (!raw) return null;
+  const date = new Date(raw);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
+async function fingerprint(value: string) {
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value.toLowerCase().replace(/\s+/g, " ").trim()));
+  return Array.from(new Uint8Array(bytes)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+Deno.serve(async (request) => {
+  if (request.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  if (request.method !== "POST") return json({ error: "Use POST." }, 405);
+
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const rawSecrets = Deno.env.get("SUPABASE_SECRET_KEYS") || "{}";
+  let fallback = "";
+  try { fallback = JSON.parse(rawSecrets).default || ""; } catch { /* ignore */ }
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || fallback;
+  if (!supabaseUrl || !serviceKey) return json({ error: "Missing server-side Supabase configuration." }, 503);
+
+  const db = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const suppliedSecret = request.headers.get("x-mwalimu-cron-secret") || "";
+  const secretResult = await db.rpc("get_mwalimu_auto_jobs_cron_secret");
+  if (secretResult.error || !secretResult.data || suppliedSecret.length < 32 || suppliedSecret !== secretResult.data) {
+    return json({ error: "Unauthorized." }, 401);
+  }
+
+  const input = await request.json().catch(() => ({}));
+  const dryRun = input.dry_run === true;
+  const runStart = new Date();
+  const runInsert = await db.from("mwalimu_auto_jobs_runs")
+    .insert({ status: "running", sources_checked: SOURCES.length })
+    .select("id").single();
+  if (runInsert.error || !runInsert.data) return json({ error: "Could not start job run.", detail: runInsert.error?.message }, 500);
+  const runId = runInsert.data.id;
+
+  let discovered = 0;
+  let published = 0;
+  let rejected = 0;
+  const notes: string[] = [];
+  const preview: Array<Record<string, unknown>> = [];
+
+  try {
+    const unique = new Map<string, { url: string; title: string; context: string; sourceName: string }>();
+    await Promise.all(SOURCES.map(async (source) => {
+      try {
+        const page = await fetchPage(source.url);
+        if (page.status !== 200) throw new Error("Listing returned HTTP " + page.status);
+        const candidates = extractCandidates(page.html, source);
+        for (const candidate of candidates) {
+          if (!unique.has(candidate.url)) unique.set(candidate.url, { ...candidate, sourceName: source.name });
+        }
+      } catch (error) {
+        notes.push(source.name + ": " + String(error).slice(0, 300));
+      }
+    }));
+
+    const candidates = [...unique.values()];
+    discovered = candidates.length;
+
+    const priorResult = await db.from("mwalimu_auto_jobs_log")
+      .select("source_url, content_fingerprint, published_content_id").limit(5000);
+    if (priorResult.error) throw priorResult.error;
+    const priorRows = priorResult.data || [];
+    const priorByUrl = new Map(priorRows.map((row: any) => [row.source_url, row]));
+    const fingerprints = new Set(priorRows.map((row: any) => row.content_fingerprint));
+
+    // Re-check every previously imported vacancy on each scheduled run.
+    // A temporary source/network error never removes a live listing; only a confirmed
+    // closed/expired page or a missing posting is unpublished.
+    if (!dryRun) {
+      for (const prior of priorRows as any[]) {
+        if (!prior.published_content_id) continue;
+        try {
+          const currentContent = await db.from("mwalimu_site_content")
+            .select("admin_hidden,title,school_level")
+            .eq("id", prior.published_content_id)
+            .maybeSingle();
+          if (!currentContent.data) continue;
+          const adminHidden = currentContent.data.admin_hidden === true;
+          const checked = await fetchPage(prior.source_url);
+          const checkedText = cleanHtml(checked.html);
+          const deadline = checked.status === 200 ? extractDate(checkedText) : null;
+          const deadlinePassed = !!deadline && new Date(deadline + "T23:59:59Z").getTime() < Date.now();
+          const closed = checked.status === 404 || checked.status === 410 || EXPIRED.test(checkedText) || deadlinePassed;
+          const currentTitle = String(currentContent.data.title || "");
+          const currentLevel = schoolLevelFrom(currentTitle, checkedText);
+          const stillLooksLikeJob = checked.status === 200 && checkedText.length > 180 && TEACHER_ROLE.test(currentTitle + " " + checkedText) && !NON_TEACHER_ROLE.test(currentTitle) && qualifiesLevel(currentLevel);
+          const now = new Date().toISOString();
+
+          if (adminHidden) {
+            await db.from("mwalimu_site_content")
+              .update({ last_checked_at: now, updated_at: now })
+              .eq("id", prior.published_content_id)
+              .eq("is_auto_imported", true);
+            await db.from("mwalimu_auto_jobs_log")
+              .update({ status: closed ? "closed" : "admin_hidden", last_seen_at: now, last_verified_at: now })
+              .eq("source_url", prior.source_url);
+            continue;
+          }
+
+          if (closed || !stillLooksLikeJob) {
+            await db.from("mwalimu_site_content")
+              .update({ is_published: false, last_checked_at: now, updated_at: now })
+              .eq("id", prior.published_content_id)
+              .eq("is_auto_imported", true);
+            await db.from("mwalimu_auto_jobs_log")
+              .update({ status: closed ? "closed" : "unverified", last_seen_at: now, last_verified_at: now })
+              .eq("source_url", prior.source_url);
+          } else {
+            const contentPatch: Record<string, unknown> = { is_published: true, last_checked_at: now, updated_at: now };
+            if (deadline) contentPatch.deadline = deadline;
+            const applicationUrl = prior.source_url;
+            if (applicationUrl) contentPatch.application_url = applicationUrl;
+            const level = schoolLevelFrom(currentTitle, checkedText);
+            if (level) contentPatch.school_level = level;
+            const subjects = subjectsFrom(currentTitle, checkedText);
+            if (subjects) contentPatch.subjects = subjects;
+            await db.from("mwalimu_site_content")
+              .update(contentPatch)
+              .eq("id", prior.published_content_id)
+              .eq("is_auto_imported", true);
+            await db.from("mwalimu_auto_jobs_log")
+              .update({ status: "verified", last_seen_at: now, last_verified_at: now })
+              .eq("source_url", prior.source_url);
+          }
+        } catch (error) {
+          notes.push("Could not re-check " + prior.source_url + ": " + String(error).slice(0, 180));
+          await db.from("mwalimu_auto_jobs_log")
+            .update({ status: "verification_error" })
+            .eq("source_url", prior.source_url);
+        }
+      }
+    }
+    const manualResult = await db.from("mwalimu_site_content")
+      .select("title, employer")
+      .eq("content_type", "job")
+      .eq("is_auto_imported", false)
+      .limit(5000);
+    if (manualResult.error) throw manualResult.error;
+    for (const manual of manualResult.data || []) {
+      fingerprints.add(await fingerprint((manual as any).title + "|" + ((manual as any).employer || "")));
+    }
+    const processed = new Set<string>();
+    let skippedInvalidUrl = 0;
+    let skippedDuplicateUrl = 0;
+    let skippedPreviouslySeen = 0;
+
+    for (const candidate of candidates) {
+      if (preview.length >= MAX_PER_RUN) break;
+      const sourceUrl = canonical(candidate.url, candidate.url);
+      if (!sourceUrl) { skippedInvalidUrl++; continue; }
+      if (processed.has(sourceUrl)) { skippedDuplicateUrl++; continue; }
+      processed.add(sourceUrl);
+
+      const prior = priorByUrl.get(sourceUrl) as any;
+      if (prior) {
+        skippedPreviouslySeen++;
+        if (!dryRun) {
+          await db.from("mwalimu_auto_jobs_log")
+            .update({ last_seen_at: new Date().toISOString(), last_verified_at: new Date().toISOString(), status: "seen" })
+            .eq("source_url", sourceUrl);
+        }
+        continue;
+      }
+
+      try {
+        const detail = await fetchPage(sourceUrl);
+        if (detail.status !== 200) { rejected++; continue; }
+        const detailText = cleanHtml(detail.html);
+        const titleTag = cleanHtml(detail.html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || "");
+        const title = (candidate.title || titleTag).replace(/\s+/g, " ").slice(0, 180);
+        const schoolLevel = schoolLevelFrom(title, detailText);
+        if (!TEACHER_ROLE.test(title) || NON_TEACHER_ROLE.test(title) || !qualifiesLevel(schoolLevel) || detailText.length < 180 || EXPIRED.test(detailText.slice(0, 7000))) {
+          rejected++;
+          continue;
+        }
+
+        const employer = employerFrom(titleTag, detailText) || employerFrom(title, candidate.context);
+        const deadline = extractDate(detailText) || extractDate(detail.html);
+        const applicationUrl = extractApplicationUrl(detail.html, sourceUrl);
+        if (deadline && new Date(deadline + "T23:59:59Z").getTime() < runStart.getTime()) {
+          rejected++;
+          continue;
+        }
+
+        const cityCountry = detailText.match(/\b(Kampala|Wakiso|Entebbe|Jinja|Mbarara|Gulu|Arua|Mbale|Fort Portal|Masaka|Hoima|Lira|Soroti|Kabale|Mityana|Mukono|Kiryandongo)\s*[•,]\s*Uganda\b/i)?.[1];
+        const location = (
+          cityCountry ||
+          detailText.match(/(?:Duty Station|Work Location|Location)\s*[:\-]\s*([^|.\n]{2,100})/i)?.[1] ||
+          ""
+        ).trim().slice(0, 180) || null;
+
+        const typeMatch = detailText.match(/\b(FULL[_ -]?TIME|PART[_ -]?TIME)\b/i)
+          || detailText.match(/Employment Type\s*[:\-]\s*(Full[- ]time|Part[- ]time)/i);
+        const employmentType = typeMatch?.[1]?.replace(/_/g, "-").toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()) || null;
+        const qualifications = qualificationsFrom(detailText);
+        const postedAt = postedDateFrom(candidate.context);
+        const hash = await fingerprint(title + "|" + (employer || ""));
+
+        if (fingerprints.has(hash)) {
+          rejected++;
+          continue;
+        }
+
+        const subjects = subjectsFrom(title, detailText);
+        const summary = [schoolLevel + " teacher", subjects ? "Subjects: " + subjects : null, location, deadline ? "Deadline: " + deadline : "Check original notice for deadline"]
+          .filter(Boolean).join(" · ").slice(0, 280);
+        const body = [
+          qualifications ? "Qualifications and requirements: " + qualifications : "Review the original vacancy notice for the full qualifications and requirements.",
+          "",
+          deadline ? "Application deadline: " + deadline : "Application deadline: Not stated in the listing. Check the original notice.",
+          "Source: " + candidate.sourceName,
+          "Original vacancy notice: " + sourceUrl,
+          "Please confirm the vacancy is still open and check all application instructions with the employer before applying.",
+        ].join("\n");
+
+        preview.push({ title, school_level: schoolLevel, subjects, employer, location, deadline, employment_type: employmentType, qualifications, application_url: applicationUrl, source: candidate.sourceName, url: sourceUrl });
+
+        if (!dryRun) {
+          const insert = await db.from("mwalimu_site_content").insert({
+            content_type: "job",
+            title,
+            summary,
+            body,
+            link_url: sourceUrl,
+            employer,
+            location,
+            deadline,
+            employment_type: employmentType,
+            school_level: schoolLevel,
+            subjects,
+            roles: null,
+            qualifications,
+            application_url: applicationUrl,
+            source_url: sourceUrl,
+            source_name: candidate.sourceName,
+            posted_at: postedAt,
+            last_checked_at: new Date().toISOString(),
+            is_auto_imported: true,
+            sort_order: 0,
+            is_published: true,
+          }).select("id").single();
+
+          if (insert.error || !insert.data) {
+            rejected++;
+            notes.push("Could not save " + title + ": " + (insert.error?.message || "unknown error"));
+            continue;
+          }
+
+          const logInsert = await db.from("mwalimu_auto_jobs_log").insert({
+            source_url: sourceUrl,
+            source_name: candidate.sourceName,
+            content_fingerprint: hash,
+            published_content_id: insert.data.id,
+            status: "published",
+            last_seen_at: new Date().toISOString(),
+            last_verified_at: new Date().toISOString(),
+          });
+
+          if (logInsert.error) {
+            await db.from("mwalimu_site_content").delete().eq("id", insert.data.id);
+            rejected++;
+            notes.push("Could not track " + title + ": " + logInsert.error.message);
+            continue;
+          }
+        }
+
+        published++;
+        fingerprints.add(hash);
+      } catch (error) {
+        rejected++;
+        notes.push("Skipped " + candidate.title + ": " + String(error).slice(0, 240));
+      }
+    }
+
+    if (!dryRun) {
+      const today = new Date().toISOString().slice(0, 10);
+      const expired = await db.from("mwalimu_site_content")
+        .update({ is_published: false, last_checked_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+        .eq("content_type", "job")
+        .eq("is_auto_imported", true)
+        .lt("deadline", today)
+        .eq("is_published", true);
+      if (expired.error) notes.push("Could not unpublish expired vacancies: " + expired.error.message);
+    }
+
+    notes.push("Diagnostics: invalid URLs=" + skippedInvalidUrl + "; duplicate URLs=" + skippedDuplicateUrl + "; already tracked URLs=" + skippedPreviouslySeen + "; previews prepared=" + preview.length);
+    const status = dryRun ? "completed" : (published > 0 ? "completed" : "no_updates");
+    await db.from("mwalimu_auto_jobs_runs").update({
+      status,
+      finished_at: new Date().toISOString(),
+      discovered_count: discovered,
+      published_count: dryRun ? 0 : published,
+      rejected_count: rejected,
+      details: notes.concat([dryRun ? "Dry run only; no vacancies were published." : "Only auto-imported records were changed; manual entries were left untouched."]).join("\n").slice(0, 5000),
+    }).eq("id", runId);
+
+    return json({
+      success: true,
+      dry_run: dryRun,
+      run_id: runId,
+      sources: SOURCES.map((source) => source.name),
+      discovered,
+      preview: dryRun ? preview : undefined,
+      published: dryRun ? 0 : published,
+      rejected,
+      notes,
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    await db.from("mwalimu_auto_jobs_runs").update({
+      status: "failed",
+      finished_at: new Date().toISOString(),
+      discovered_count: discovered,
+      published_count: 0,
+      rejected_count: rejected,
+      error_message: message.slice(0, 2000),
+      details: notes.join("\n").slice(0, 3000),
+    }).eq("id", runId);
+    return json({ success: false, run_id: runId, error: message }, 500);
+  }
+});
