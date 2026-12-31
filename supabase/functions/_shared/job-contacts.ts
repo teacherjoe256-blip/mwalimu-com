@@ -132,8 +132,10 @@ export function whatsappIn(text: string, phones: string[]): string[] {
     if (m[1]) { const p = normalizePhone("+" + m[1]); if (p) found.push(p); continue; }
     const after = phonesIn(text.slice(m.index! + m[0].length, m.index! + m[0].length + 45));
     const before = phonesIn(text.slice(Math.max(0, m.index! - 25), m.index!));
-    const p = after[0] || before[before.length - 1];
-    if (p && phones.includes(p)) found.push(p);
+    // "WhatsApp 0779…/ 0700…/ 0782…": every number in the list, but not "WhatsApp 0779… or call 0700…".
+    const list = text.slice(m.index! + m[0].length).match(/^[^\d+]{0,30}\+?\d[\d -]{7,15}(?:\s*(?:\/|,|&|\bor\b|\band\b)\s*\+?\d[\d -]{7,15})+/i);
+    const all = list ? phonesIn(list[0]) : [after[0] || before[before.length - 1]];
+    found.push(...all.filter((p) => p && phones.includes(p)));
   }
   return unique(found);
 }

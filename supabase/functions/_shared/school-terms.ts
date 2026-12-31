@@ -4,6 +4,7 @@
 const SHORT_FORMS: [RegExp, string][] = [
   [/^(?:sub(?:sidiary)?[ .-]*(?:mtcs?|maths?|mathematics))$/, "Subsidiary Mathematics"],
   [/^(?:sub(?:sidiary)?[ .-]*ict)$/, "Subsidiary ICT"],
+  [/^(?:information (?:and|&) communications? technology)$/, "ICT"],
   [/^(?:mtcs?|mths?|maths?)$/, "Mathematics"], // MTC is Mathematics, never "Maths/Computer"
   [/^(?:eng)$/, "English"], [/^(?:sci|scie)$/, "Science"], [/^(?:s\.?s\.?t)$/, "Social Studies"],
   [/^(?:bio)$/, "Biology"], [/^(?:chem)$/, "Chemistry"], [/^(?:phy|phys)$/, "Physics"],
@@ -27,7 +28,7 @@ export const SHORT_FORMS_HELP = "MTC, MTCs, Mtc or Math = Mathematics (one subje
   "SST = Social Studies, CRE = Christian Religious Education, IRE = Islamic Religious Education, RE = Religious Education, Ent = Entrepreneurship, " +
   "Agric = Agriculture, GP = General Paper, Lit = Literature in English, Bio = Biology, Chem = Chemistry, Phy = Physics, Geo or Geog = Geography, " +
   "Hist = History, Econ = Economics, Eng = English, Sci = Science, Comp = Computer Studies, PE = Physical Education, Kisw = Kiswahili, Lug = Luganda, " +
-  "TD = Technical Drawing, CAPE = Creative Arts and Physical Education";
+  "ICT stays ICT, TD = Technical Drawing, CAPE = Creative Arts and Physical Education";
 
 const NURSERY = /\b(?:pre[- ]?primary|pre[- ]?school|nursery|kindergarten|kinder|ecde?|early (?:childhood|years)|baby class|middle class|top class|day ?care)\b/i;
 export const mentionsNursery = (s: string) => NURSERY.test(s);

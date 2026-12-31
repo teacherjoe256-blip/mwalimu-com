@@ -124,7 +124,9 @@ export function cleanJob(raw: any, source: string, only: boolean): Job {
     phones = allPhones; emails = allEmails;
   }
   const saidWhatsapp = whatsappIn(source, allPhones);
-  wa = [...new Set(wa.concat(saidWhatsapp.filter((p) => only || phones.includes(p))))].filter((p) => saidWhatsapp.includes(p) || /whats\s?app|watsapp/i.test(source));
+  wa = [...new Set(wa.concat(saidWhatsapp.filter((p) => only || phones.includes(p))))].filter((p) => saidWhatsapp.includes(p) || /whats\s?app|watsapp|whatsup/i.test(source));
+  // A number the AI called WhatsApp without proof is still a number to call: never lose it.
+  phones = phones.concat(words(raw?.whatsapp).flatMap((p) => phonesIn(p).concat(normalizePhone(p) || [])).filter((p) => allPhones.includes(p) && !wa.includes(p)));
   const type = String(raw?.employment_type ?? "").toLowerCase();
   const title = String(raw?.title ?? ""); // "Middle Class Teacher" is nursery whatever the AI says
   const nursery = mentionsNursery(title) && !/\b(?:primary|secondary|p\.?\s?[1-7]|s\.?\s?[1-6])\b/i.test(withoutPrePrimary(title));
@@ -137,7 +139,7 @@ export function cleanJob(raw: any, source: string, only: boolean): Job {
     deadline: checkedDeadline(raw?.deadline, source), how_to_apply: text1(raw?.how_to_apply, 1000),
     email: [...new Set(emails)].slice(0, 3).join(", ") || null,
     phone: [...new Set(phones)].slice(0, 4).join(", ") || null,
-    whatsapp: wa.slice(0, 2).join(", ") || null,
+    whatsapp: wa.slice(0, 4).join(", ") || null,
     link: linkIn(raw?.apply_link, source), extra: text1(raw?.other_details, 1500),
   };
 }
