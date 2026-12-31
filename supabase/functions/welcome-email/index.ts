@@ -1,7 +1,7 @@
 // Sends one welcome email to each new member through Brevo.
 // Called by pg_cron every 5 minutes with the x-mwalimu-cron-secret header.
-// Secrets: BREVO_API_KEY, INDEXING_CRON_SECRET, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY.
-// Until BREVO_API_KEY is set it does nothing, and members who joined in the last 48 hours stay waiting.
+// The Brevo key is kept in Vault (get_brevo_key). Secrets: INDEXING_CRON_SECRET, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY.
+// Until the key is saved it does nothing, and members who joined in the last 48 hours stay waiting.
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
@@ -65,7 +65,7 @@ async function send(apiKey: string, to: string): Promise<{ status: string; error
 export async function handler(req: Request): Promise<Response> {
   const secret = Deno.env.get('INDEXING_CRON_SECRET');
   if (!secret || req.headers.get('x-mwalimu-cron-secret') !== secret) return json({ error: 'unauthorized' }, 401);
-  const apiKey = Deno.env.get('BREVO_API_KEY')?.trim();
+  const apiKey: string = await db('rpc/get_brevo_key', 'POST', {});
   if (!apiKey) return json({ status: 'not_configured' });
 
   // Check the key first, so a wrong key does not use up a member's three attempts.
