@@ -7,7 +7,7 @@ const SHORT_FORMS: [RegExp, string][] = [
   [/^(?:information (?:and|&) communications? technology)$/, "ICT"],
   [/^(?:mtcs?|mths?|maths?)$/, "Mathematics"], // MTC is Mathematics, never "Maths/Computer"
   [/^(?:eng)$/, "English"], [/^(?:sci|scie)$/, "Science"], [/^(?:s\.?s\.?t)$/, "Social Studies"],
-  [/^(?:bio)$/, "Biology"], [/^(?:chem)$/, "Chemistry"], [/^(?:phy|phys)$/, "Physics"],
+  [/^(?:bio|biol)$/, "Biology"], [/^(?:chem|ch)$/, "Chemistry"], [/^(?:phy|phys)$/, "Physics"],
   [/^(?:geo|geog)$/, "Geography"], [/^(?:hist)$/, "History"], [/^(?:agr|agric)$/, "Agriculture"],
   [/^(?:ent|entrep|entre)$/, "Entrepreneurship"], [/^(?:econ|eco|econs)$/, "Economics"],
   [/^(?:g\.?p)$/, "General Paper"], [/^(?:lit|literature)$/, "Literature in English"],
@@ -26,7 +26,7 @@ export function fullSubject(name: string): string {
 // For the AI that sorts adverts.
 export const SHORT_FORMS_HELP = "MTC, MTCs, Mtc or Math = Mathematics (one subject; it never includes Computer), Sub Math = Subsidiary Mathematics, " +
   "SST = Social Studies, CRE = Christian Religious Education, IRE = Islamic Religious Education, RE = Religious Education, Ent = Entrepreneurship, " +
-  "Agric = Agriculture, GP = General Paper, Lit = Literature in English, Bio = Biology, Chem = Chemistry, Phy = Physics, Geo or Geog = Geography, " +
+  "Agric = Agriculture, GP = General Paper, Lit = Literature in English, Bio = Biology, Chem or Ch = Chemistry, Phy = Physics, Geo or Geog = Geography, " +
   "Hist = History, Econ = Economics, Eng = English, Sci = Science, Comp = Computer Studies, PE = Physical Education, Kisw = Kiswahili, Lug = Luganda, " +
   "ICT stays ICT, TD = Technical Drawing, CAPE = Creative Arts and Physical Education";
 

@@ -323,6 +323,7 @@
         <button class="job-expand" type="button" aria-expanded="false" aria-controls="${detailsId}" data-expand-job="${detailsId}">View details & apply <span>＋</span></button>
         <div class="job-details" id="${detailsId}" hidden>
           <div class="detail-row"><strong>Subjects / teaching areas</strong><span>${esc(subjects.join(", "))}</span></div>
+          ${job.body && !job.is_auto_imported?`<div class="detail-row"><strong>About this vacancy</strong><span style="white-space:pre-line">${esc(job.body)}</span></div>`:""}
           <div class="detail-row"><strong>Qualifications</strong><span>${esc(qualification)}</span></div>
           ${job.roles?`<div class="detail-row"><strong>Roles</strong><span>${esc(job.roles)}</span></div>`:""}
           <div class="detail-row"><strong>Deadline</strong><span>${esc(deadline)}</span></div>

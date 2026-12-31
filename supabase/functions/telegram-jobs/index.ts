@@ -30,7 +30,8 @@ export type Job = {
   title: string | null; employer: string | null; location: string | null; level: string | null;
   subjects: string | null; employment_type: string | null; qualifications: string | null; roles: string | null;
   deadline: string | null; how_to_apply: string | null; email: string | null; phone: string | null;
-  whatsapp: string | null; link: string | null; extra: string | null; needed?: string | null; // needed: number of teachers
+  whatsapp: string | null; link: string | null; extra: string | null; needed?: string | null; // needed: number of positions
+  together?: boolean; // "Bio/Chem": one teacher must teach all the listed subjects
 };
 
 const text1 = (v: unknown, max: number): string | null => {
@@ -130,7 +131,7 @@ export function cleanJob(raw: any, source: string, only: boolean): Job {
   const type = String(raw?.employment_type ?? "").toLowerCase();
   const title = String(raw?.title ?? ""); // "Middle Class Teacher" is nursery whatever the AI says
   const nursery = mentionsNursery(title) && !/\b(?:primary|secondary|p\.?\s?[1-7]|s\.?\s?[1-6])\b/i.test(withoutPrePrimary(title));
-  return {
+  const job: Job = {
     title: text1(raw?.title, 160), employer: text1(raw?.employer, 160), location: text1(raw?.location, 120),
     level: nursery ? "Nursery" : normalizeLevel(raw?.school_level), subjects: fullSubjects(raw?.subjects),
     needed: checkedNumber(raw?.teachers_needed, source),
@@ -141,7 +142,10 @@ export function cleanJob(raw: any, source: string, only: boolean): Job {
     phone: [...new Set(phones)].slice(0, 4).join(", ") || null,
     whatsapp: wa.slice(0, 4).join(", ") || null,
     link: linkIn(raw?.apply_link, source), extra: text1(raw?.other_details, 1500),
+    together: raw?.one_teacher_for_all_subjects === true,
   };
+  job.title = clearTitle(job);
+  return job;
 }
 
 export function warnings(job: Job, source: string, today = kampalaToday()): string[] {
@@ -196,6 +200,18 @@ export function findDuplicate(job: Job, listed: Listed[]): Listed | null {
     if ((!myWords.size && !theirs.size) || [...myWords].some((w) => theirs.has(w))) return other;
   }
   return null;
+}
+
+const listOf = (names: string[]) => names.length < 2 ? names.join("") : names.slice(0, -1).join(", ") + " and " + names[names.length - 1];
+// "Bio/Chem - 2" is two positions, each for one person who teaches both subjects.
+export function bothSubjects(job: Job): string | null {
+  const names = (job.subjects || "").split(",").map((x) => x.trim()).filter(Boolean);
+  return job.together && names.length > 1 ? `Each teacher must be able to teach ${names.length === 2 ? "both " : "all of these: "}${listOf(names)}.` : null;
+}
+// "Biology/Chemistry Teacher" reads as either one; "Biology and Chemistry Teacher" does not.
+export function clearTitle(job: Job): string | null {
+  const names = (job.subjects || "").split(",").map((x) => x.trim()).filter(Boolean);
+  return job.together && names.length > 1 && names.length < 4 && /^[^/]+(?:\s*\/\s*[^/]+)+\bteachers?$/i.test(job.title || "") ? `${listOf(names)} Teacher` : job.title;
 }
 
 export const looksLikeAdvert = (s: string) => s.length >= 40;
@@ -343,7 +359,8 @@ Reply with JSON only: {"is_job": boolean, "jobs": [ {
 "title": string (short and clear, e.g. "Mathematics and Physics Teacher"; do not include the school or place),
 "employer": string|null (school name), "location": string|null (town or district),
 "school_level": "Nursery"|"Primary"|"Secondary"|null,
-"teachers_needed": number|null (how many teachers the advert wants for this entry, e.g. 2 for "Bio / Chem - 2"),
+"teachers_needed": number|null (number of positions for this entry),
+"one_teacher_for_all_subjects": boolean (true when the subjects are joined by a stroke, "&", "and" or "with", as in "Bio/Chem"),
 "subjects": string[] (full names, e.g. "Mathematics", "Christian Religious Education"),
 "employment_type": "Full-Time"|"Part-Time"|null,
 "qualifications": string|null, "roles": string|null (duties),
@@ -353,6 +370,8 @@ Reply with JSON only: {"is_job": boolean, "jobs": [ {
 } ] }
 Rules:
 - Use only what the advert says. If something is not stated, use null or []. Never guess a school name, contact or date.
+- A stroke between subjects means one person must teach both: "Bio/Ch - 2" is 2 positions, and each teacher teaches Biology AND Chemistry. Never split such a pair, and never read it as "either".
+- teachers_needed is the number written after the subjects, with or without a dash or brackets ("Bio/Ch - 2", "Bio/Ch (2)", "Bio/Ch 2", "Bio/Ch x2"), or before them ("2 Bio/Ch teachers"). A number that only counts the lines of a list ("1.", "2)") is not the number of positions: "1. Bio/Chem 2" is 2 positions. If no number is given, null.
 - Make a separate entry for each subject or subject combination the advert lists, so "Bio / Chem - 2, MTC - 1" is two entries: "Biology/Chemistry Teacher" and "Mathematics Teacher". Keep subjects that are written together as one combination in one entry. Different schools and different levels are also separate entries. A class teacher job with no subject is one entry. Copy the shared school, place, deadline, requirements and contacts into every entry they apply to.
 - Short forms: ${SHORT_FORMS_HELP}. Use the full names in "title" and "subjects".
 - Only include teaching jobs for nursery, primary or secondary classes. If the advert also lists other staff (cook, matron, driver), leave them out. is_job is false if there is no teaching vacancy.
@@ -406,7 +425,7 @@ const FIELDS: [keyof Job, string, string][] = [
   ["roles", "Duties", "the duties"],
   ["how_to_apply", "How to apply", "the instructions for applying"],
   ["extra", "Other details", "other details, such as salary or accommodation"],
-  ["needed", "Number needed", "how many teachers are needed, e.g. <i>2</i>"],
+  ["needed", "Positions", "the number of positions, e.g. <i>2</i>"],
   // Add new fields at the end: buttons already sent refer to these by position.
 ];
 const FIELD_CODES = Object.fromEntries(FIELDS.map((f, i) => [i, f]));
@@ -428,7 +447,7 @@ async function preview(row: Row) {
     "",
     `📌 <b>${esc(j.title || "No title")}</b>`,
     line("🏫", "School", j.employer), line("📍", "Location", j.location), line("🎓", "Level", j.level),
-    line("📚", "Subjects", j.subjects), line("👥", "Teachers needed", j.needed || null), line("🕒", "Type", j.employment_type),
+    line("📚", "Subjects", j.subjects), bothSubjects(j) ? `👤 ${esc(bothSubjects(j))}` : "", line("👥", "Positions", j.needed || null), line("🕒", "Type", j.employment_type),
     line("📅", "Deadline", j.deadline ? niceDate(j.deadline) : null),
     line("📞", "Call", j.phone), line("💬", "WhatsApp", j.whatsapp), line("✉️", "Email", j.email), line("🔗", "Link", j.link),
     line("✅", "Requirements", short(j.qualifications, 600)), line("🧾", "Duties", short(j.roles, 400)),
@@ -471,8 +490,8 @@ export function siteFields(j: Job) {
     title: j.title, employer: j.employer, location: j.location, school_level: j.level, subjects: j.subjects,
     employment_type: j.employment_type, qualifications: j.qualifications, roles: j.roles, deadline: j.deadline,
     contact_email: j.email, contact_phone: j.phone, contact_whatsapp: j.whatsapp, how_to_apply: j.how_to_apply,
-    application_url: j.link, body: [j.needed && `Teachers needed: ${j.needed}`, j.extra].filter(Boolean).join("\n\n") || null,
-    summary: [j.level && `${j.level} teacher`, j.subjects && `Subjects: ${j.subjects}`, j.needed && `${j.needed} needed`, j.location, j.deadline && `Deadline: ${j.deadline}`].filter(Boolean).join(" · ").slice(0, 280),
+    application_url: j.link, body: [j.needed && `Number of positions: ${j.needed}`, bothSubjects(j), j.extra].filter(Boolean).join("\n\n") || null,
+    summary: [j.level && `${j.level} teacher`, j.subjects && `Subjects: ${bothSubjects(j) ? listOf(j.subjects.split(", ")) : j.subjects}`, j.needed && `${j.needed} position${j.needed === "1" ? "" : "s"}`, j.location, j.deadline && `Deadline: ${j.deadline}`].filter(Boolean).join(" · ").slice(0, 280),
   };
 }
 
