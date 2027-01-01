@@ -17,6 +17,7 @@
 //   MISTRAL_API_KEY, GROQ_API_KEY, GEMINI_API_KEY  AI providers (already set for Mwalimu AI)
 
 import { emailsIn, normalizeEmail, normalizePhone, phonesIn, whatsappIn } from "../_shared/job-contacts.ts";
+import { mailTools } from "./mail.ts";
 import { fullSubject, levelFromSubjects, mentionsNursery, SHORT_FORMS_HELP, withoutPrePrimary } from "../_shared/school-terms.ts";
 
 const SITE = "https://mwalimu.site";
@@ -513,13 +514,15 @@ export function siteFields(j: Job) {
   };
 }
 
+const mail = mailTools({ rest, tg, say, esc, url: SB_URL }); // emails to members, administrators only
+
 // ---------------------------------------------------------------- conversation
 
 const HELP =
   "💼 <b>Mwalimu Jobs bot</b>\n\n" +
   "Send me a teaching job from WhatsApp:\n• <b>Text:</b> copy the message and paste it here\n• <b>Flyer:</b> share the picture or PDF here\n\n" +
   "I read the details and show you a preview. Nothing goes on mwalimu.site until you tap <b>Post</b>.\n\n" +
-  "/help: this message\n\nAdministrator: /invite creates a one-time invite link, /users shows or removes people, /channel connects a Telegram channel. Access is shared with the resources bot.";
+  "/help: this message\n\nAdministrator: /invite creates a one-time invite link, /users shows or removes people, /channel connects a Telegram channel, /email writes an email to members, /weekly controls the weekly email. Access is shared with the resources bot.";
 
 async function takeAdvert(msg: any, source: string, waiting: number | null) {
   const chatId = msg.chat.id;
@@ -632,7 +635,9 @@ async function onText(msg: any) {
   const text: string = (msg.text || "").trim();
   const chatId = msg.chat.id;
   const owner = isOwner(msg.from?.id);
+  if (owner && /^\/(?:email|weekly)\b/.test(text)) return /^\/email/.test(text) ? mail.start(chatId) : mail.weekly(chatId);
   if (!text.startsWith("/")) {
+    if (owner && (await mail.onText(chatId, text))) return;
     const since = new Date(Date.now() - ASK_MINUTES * 60000).toISOString();
     const [row]: Row[] = await rest(`telegram_jobs?chat_id=eq.${chatId}&asking=not.is.null&updated_at=gt.${encodeURIComponent(since)}&select=*&order=updated_at.desc&limit=1`);
     if (row) {
@@ -823,6 +828,7 @@ async function onCallback(cb: any) {
     await ack("Access removed");
     return say(cb.message.chat.id, "✅ Access removed from both bots.");
   }
+  if (op === "M") return owner ? mail.onTap(cb) : ack("Only the administrator can do that.");
   const row = await getRow(id);
   if (!row) return ack("This job is no longer available.");
   if (String(row.user_id) !== String(cb.from?.id)) return ack("Not authorised.");
@@ -866,6 +872,7 @@ async function onCallback(cb: any) {
       if (field[0] === "level") return show(row, { text: "Which level is this job?", kb: [[{ text: "Nursery", callback_data: `l|${row.id}|N` }, { text: "Primary", callback_data: `l|${row.id}|P` }, { text: "Secondary", callback_data: `l|${row.id}|S` }], back] });
       if (field[0] === "employment_type") return show(row, { text: "Full time or part time?", kb: [[{ text: "Full time", callback_data: `t|${row.id}|F` }, { text: "Part time", callback_data: `t|${row.id}|H` }, { text: "Not stated", callback_data: `t|${row.id}|N` }], back] });
       // One question at a time in a chat, so an answer can't land on another draft.
+      if (owner) await mail.stopAsking(row.chat_id);
       await rest(`telegram_jobs?chat_id=eq.${row.chat_id}&asking=not.is.null`, { method: "PATCH", body: JSON.stringify({ asking: null }) });
       await saveRow(row.id, { asking: field[0], bot_message_id: row.bot_message_id });
       return show(row, { text: `Send me ${field[2]}.${j[field[0]] ? `\n\nNow: ${esc(short(j[field[0]], 900))}` : ""}\n\nSend <b>-</b> to leave it empty.`, kb: [back] });
@@ -926,7 +933,7 @@ async function setup(): Promise<Response> {
   const me = TOKEN() ? await tg("getMe", {}) : { ok: false };
   if (!me.ok) return Response.json({ ok: false, error: "TELEGRAM_JOBS_BOT_TOKEN missing or invalid" }, { status: 400 });
   const hook = await tg("setWebhook", { url: `${SB_URL()}/functions/v1/telegram-jobs`, secret_token: await webhookSecret(), allowed_updates: ["message", "callback_query", "my_chat_member"], max_connections: 5 });
-  await tg("setMyCommands", { commands: [{ command: "help", description: "How to use this bot" }, { command: "invite", description: "Create an invite link (administrator)" }, { command: "users", description: "People with access (administrator)" }, { command: "channel", description: "Post to a Telegram channel (administrator)" }] });
+  await tg("setMyCommands", { commands: [{ command: "help", description: "How to use this bot" }, { command: "invite", description: "Create an invite link (administrator)" }, { command: "users", description: "People with access (administrator)" }, { command: "channel", description: "Post to a Telegram channel (administrator)" }, { command: "email", description: "Write an email to members (administrator)" }, { command: "weekly", description: "The weekly email of new resources (administrator)" }] });
   await tg("setMyDescription", { description: "Private bot for mwalimu.site. Paste a teaching job advert or share its flyer here to post it on Mwalimu Jobs." });
   const info = await tg("getWebhookInfo", {}); // what Telegram really stored
   return Response.json({ ok: hook.ok, bot: me.result.username, webhook: hook.description, updates: info.result?.allowed_updates, last_error: info.result?.last_error_message, administrators: OWNERS().size });

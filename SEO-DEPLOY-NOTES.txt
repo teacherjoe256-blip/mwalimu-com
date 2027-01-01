@@ -151,3 +151,12 @@ BREVO KEY + FORGOT PASSWORD (31 DEC 2026)
 - forgot-password.js adds "Forgot password?" to the member sign-in boxes. The member-mail function emails a link to
   /reset-password. It does not use Supabase's own mail sender, so the 2-an-hour limit does not apply.
 - Limits are in claim_password_reset (supabase/migrations/20261231_member_mail.sql). Deploy with JWT verification off.
+
+NEWS EMAILS (1 JAN 2027)
+- email-news.js adds the "Email me new resources" box to the sign-up forms and asks signed-in members once. Answers: email_news table.
+- Emails are written in the jobs bot by an administrator (/email, /weekly; telegram-jobs/mail.ts) and sent by the news-mail function.
+  Adverts and the weekly email go only to people on the list. "Important message" goes to every member.
+- Weekly email: pg_cron "mwalimu-weekly-mail", Friday 18:12 Kampala, only while email_settings.weekly_on is true.
+- Limit: 150 a day (claim_email_sends); the rest waits for the next day. Brevo's free plan allows 300 a day for everything.
+- The Brevo list (email_settings.brevo_list_id) is kept in step by news-mail?action=run. Unsubscribing in either place works.
+- Deploy news-mail and telegram-jobs (with mail.ts) with JWT verification off.
