@@ -198,6 +198,7 @@ export function page({ title, description, path, section, crumbs, ld = [], image
 <meta name="robots" content="${noindex ? 'noindex, follow' : 'index, follow, max-image-preview:large, max-snippet:-1'}">
 <link rel="canonical" href="${esc(url)}">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="manifest" href="/manifest.webmanifest">
 <link rel="alternate icon" type="image/png" href="/favicon-32.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="theme-color" content="#244c3b">
@@ -242,6 +243,7 @@ ${body}
 </footer>
 <script>(()=>{const b=document.getElementById('menuToggle'),n=document.getElementById('siteNav');b&&b.addEventListener('click',()=>{const o=n.classList.toggle('open');b.setAttribute('aria-expanded',String(o));});})();</script>
 <script src="/mwalimu-analytics.js" defer></script>
+<script src="/mwalimu-install.js" defer></script>
 <script src="/mwalimu-motion.js" defer></script>
 </body>
 </html>`;
