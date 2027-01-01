@@ -4,6 +4,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { contactsFromPage, hasContact, vacancyText } from "../_shared/job-contacts.ts";
 import { fullSubject, mentionsNursery, withoutPrePrimary } from "../_shared/school-terms.ts";
+import { sameJob, type Vacancy } from "../_shared/same-job.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -323,6 +324,17 @@ Deno.serve(async (request) => {
     for (const manual of manualResult.data || []) {
       fingerprints.add(await fingerprint((manual as any).title + "|" + ((manual as any).employer || "")));
     }
+    // Jobs on the site now, and ones an administrator hid that are still open: neither is added again.
+    const listedResult = await db.from("mwalimu_site_content")
+      .select("id,title,employer,location,school_level,deadline,is_published,admin_hidden,is_auto_imported")
+      .eq("content_type", "job")
+      .or("is_published.eq.true,deadline.gte." + runStart.toISOString().slice(0, 10))
+      .limit(5000);
+    if (listedResult.error) throw listedResult.error;
+    type Listed = Vacancy & { id: Promise<string | null>; mayFill: boolean };
+    const listed: Listed[] = (listedResult.data || []).filter((x: any) => x.is_published || x.admin_hidden)
+      .map((x: any) => ({ ...x, id: Promise.resolve(x.id), mayFill: x.is_auto_imported && x.is_published }));
+    let duplicates = 0;
     const processed = new Set<string>();
     let skippedInvalidUrl = 0;
     let skippedDuplicateUrl = 0;
@@ -388,10 +400,29 @@ Deno.serve(async (request) => {
           rejected++;
           return;
         }
-        fingerprints.add(hash); // claimed now, so the same job from two boards is saved once
+        fingerprints.add(hash);
 
         const subjects = subjectsFrom(title, vacancyText(detailText));
         const contacts = contactsFromPage(detail.html, detailText);
+        const vacancy: Vacancy = { title, employer, location, school_level: schoolLevel, deadline };
+        const twin = listed.find((x) => sameJob(x, vacancy));
+        if (twin) {
+          duplicates++;
+          rejected++;
+          // One board often has the contacts another hides: add them to an imported job that lacks them.
+          const id = twin.mayFill && !dryRun ? await twin.id : null;
+          if (id) {
+            for (const [key, value] of Object.entries(contacts)) {
+              if (value) await db.from("mwalimu_site_content").update({ [key]: value, updated_at: new Date().toISOString() }).eq("id", id).is(key, null);
+            }
+          }
+          return;
+        }
+        // Claimed now, so the same job from two boards is saved once.
+        let saved: (id: string | null) => void = () => {};
+        listed.push({ ...vacancy, id: new Promise((ok) => { saved = ok; }), mayFill: true });
+        let savedId: string | null = null, insertedId: string | null = null;
+        try {
         const summary = [schoolLevel + " teacher", subjects ? "Subjects: " + subjects : null, location, deadline ? "Deadline: " + deadline : "Check original notice for deadline"]
           .filter(Boolean).join(" · ").slice(0, 280);
         const body = [
@@ -453,9 +484,12 @@ Deno.serve(async (request) => {
             notes.push("Could not track " + title + ": " + logInsert.error.message);
             return;
           }
+          insertedId = insert.data.id;
         }
 
         published++;
+        savedId = insertedId;
+        } finally { saved(savedId); }
       } catch (error) {
         rejected++;
         notes.push("Skipped " + candidate.title + ": " + String(error).slice(0, 240));
@@ -537,7 +571,7 @@ Deno.serve(async (request) => {
       if (expired.error) notes.push("Could not unpublish expired vacancies: " + expired.error.message);
     }
 
-    notes.push("Diagnostics: invalid URLs=" + skippedInvalidUrl + "; duplicate URLs=" + skippedDuplicateUrl + "; already tracked URLs=" + skippedPreviouslySeen + "; previews prepared=" + preview.length + "; re-checked=" + rechecked + " of " + recheckTotal + "; seconds=" + Math.round((Date.now() - runStart.getTime()) / 1000));
+    notes.push("Diagnostics: invalid URLs=" + skippedInvalidUrl + "; duplicate URLs=" + skippedDuplicateUrl + "; same job already listed=" + duplicates + "; already tracked URLs=" + skippedPreviouslySeen + "; previews prepared=" + preview.length + "; re-checked=" + rechecked + " of " + recheckTotal + "; seconds=" + Math.round((Date.now() - runStart.getTime()) / 1000));
     const status = dryRun ? "completed" : (published > 0 ? "completed" : "no_updates");
     await db.from("mwalimu_auto_jobs_runs").update({
       status,
