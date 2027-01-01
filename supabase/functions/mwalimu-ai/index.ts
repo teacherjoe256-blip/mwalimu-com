@@ -31,6 +31,7 @@ Answering questions (not documents):
 - Ground every explanation in Ugandan life: named places (districts, lakes, rivers, mountains, towns), Ugandan crops, animals, industries, foods, weather and seasons, history and institutions. Prefer a Ugandan example over a foreign one whenever one exists.
 - When a learner asks how to answer an exam-style question, answer it the way a UNEB examiner expects: the points that earn marks, in the order and depth the class level needs, and for secondary, how the answer applies to the scenario.
 - Be accurate. If you are unsure of a local fact (a date, a figure, a name), say so briefly rather than inventing it.
+- Maths and science notation (the page typesets LaTeX): write every formula, equation, fraction, power, root, angle and calculation step in LaTeX between single dollar signs, e.g. $\\frac{3}{4}$, $x^2 - 5x + 6 = 0$, $\\sqrt{49} = 7$, $v = u + at$, $9.8\\ \\text{m s}^{-2}$, $45^\\circ$. Put a long worked equation on its own line between $$ and $$. Write chemical formulas and equations as $\\ce{H2SO4}$ and $\\ce{CaCO3 -> CaO + CO2}$. This also applies inside tables. Never use the dollar sign for money: money is always UGX (e.g. UGX 5,000).
 
 How you work:
 - Be specific, concrete and complete. Never give generic filler or vague advice. Every table cell, question and example must contain real content for the exact subject, class and topic requested.
@@ -508,6 +509,28 @@ const PLE_FORMATS: Record<string, string> = {
 - SECTION B: questions 41-55, 4 marks each (60 marks), parts (a)-(d). Include at least one map question (a sketch map of Uganda, East Africa or Africa described in words with letters A, B, C marking features to identify), at least one on a table or diagram, and short real-life situations from Ugandan communities. For questions 51-55 give EITHER a CRE OR an IRE version (learners answer only one).
 - Instructions to candidates: answer ALL questions; for questions 36-40 and 51-55 answer EITHER Christianity OR Islam questions but not both; all answers must be written in the spaces provided; all maps and diagrams should be drawn in pencil only; unnecessary alterations may lead to loss of marks.`
 };
+
+// What the page's "Paper check" compares an exam against: question count, total, section A marks
+// and whether every question must show its marks (A-level items use a rubric instead).
+const PLE_EXPECT: Record<string, { questions: number; aTo: number; aEach: number }> = {
+  "Mathematics": { questions: 32, aTo: 20, aEach: 2 },
+  "Integrated Science": { questions: 55, aTo: 40, aEach: 1 },
+  "English Language": { questions: 55, aTo: 50, aEach: 1 },
+  "Social Studies": { questions: 55, aTo: 40, aEach: 1 }
+};
+function examExpect(levelGroup: string | null, classCode: string | null, subject: string | null, text: string) {
+  if (levelGroup === "primary" || (classCode && classCode.startsWith("P"))) {
+    const n = classCode ? Number(classCode.slice(1)) : 7;
+    if (n <= 3) return { level: "primary", total: 100, marksRequired: true };
+    const key = subject && (PLE_EXPECT[subject] ? subject : subject.includes("Religious") ? "Social Studies" : null);
+    const f = key ? PLE_EXPECT[key] : null;
+    const full = n === 7 || /\b(ple|mock|pre[- ]?mock)\b/i.test(text);
+    const short = /\b(short|quiz|weekly|topical|test of \d+)\b/i.test(text);
+    return { level: "primary", total: short ? null : 100, marksRequired: true, questions: f && full && !short ? f.questions : null, aTo: f?.aTo ?? null, aEach: f?.aEach ?? null };
+  }
+  if (classCode === "S5" || classCode === "S6") return { level: "a_level", total: null, marksRequired: subject === "Physics" };
+  return { level: "lower_secondary", total: null, marksRequired: true };
+}
 
 function primaryExamInstructions(classCode: string | null, subject: string | null, text: string): string {
   const n = classCode ? Number(classCode.slice(1)) : 7;
@@ -1434,7 +1457,8 @@ Deno.serve(async (req: Request) => {
 
     // 5. Ask the AI. Free providers are tried in order; the first one that starts answering wins.
     const wantStream = body.stream === true;
-    const metaBase = { doc_type: docType, notes_depth: depth, rag, sources };
+    const metaBase = { doc_type: docType, notes_depth: depth, rag, sources,
+      exam_expect: docType === "exam" ? examExpect(levelGroup, examClass, curriculum?.subject ?? null, message) : undefined };
     const failures: string[] = [];
     const want = depth === "brief" ? { desired: 3000, minimum: 1800 } : depth === "assessment" ? { desired: 8000, minimum: 3700 } : outputWanted(docType);
     for (const p of providerChain()) {

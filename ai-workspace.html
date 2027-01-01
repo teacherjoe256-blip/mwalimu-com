@@ -84,6 +84,18 @@ a{color:inherit}
 .message.user .message-content{max-width:min(620px,88%);background:var(--forest);color:#fff;border-bottom-right-radius:6px;white-space:pre-wrap}
 .message.error .message-content{background:var(--danger-bg);border-color:#efc9c4;color:var(--danger)}
 .message-actions{display:flex;gap:8px;margin:8px 4px 0}
+.md .math-block{overflow-x:auto;overflow-y:hidden;margin:10px 0;padding:2px 0;text-align:center}
+.md .katex{font-size:1.06em}
+.exam-check{margin:10px 4px 0;padding:12px 14px;border-radius:14px;border:1px solid #e5e7df;background:#fffdf7;font-size:13.5px;line-height:1.45}
+.exam-check.has-problems{border-color:#e8c98f;background:#fff8ea}
+.exam-check.all-good{border-color:#b9d5c3;background:#f1f8f3}
+.exam-check-title{font-weight:800;color:var(--forest-deep);margin-bottom:6px}
+.exam-check ul{margin:0;padding:0;list-style:none}
+.exam-check li{position:relative;padding-left:22px;margin:3px 0}
+.exam-check li.bad::before{content:'!';position:absolute;left:2px;top:1px;width:15px;height:15px;border-radius:50%;background:#b8862f;color:#fff;font-size:11px;font-weight:900;text-align:center;line-height:15px}
+.exam-check li.good::before{content:'✓';position:absolute;left:3px;top:0;color:#2f6b50;font-weight:900}
+.exam-check-note{margin:8px 0 0;color:#68766e;font-size:12px}
+.exam-check .exam-fix{margin-top:10px}
 .msg-btn{border:0;background:var(--mint);color:var(--forest-deep);border-radius:999px;padding:7px 14px;font-size:12px;font-weight:800;transition:background .15s}
 .msg-btn:hover{background:#cfe2d5}
 .thinking{display:inline-flex;align-items:center;gap:10px;color:var(--muted);font-size:14px}
@@ -336,7 +348,12 @@ a{color:inherit}
   </div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
+<link rel="stylesheet" href="/vendor/katex/katex.min.css">
+<script src="/vendor/katex/katex.min.js" defer></script>
+<script src="/vendor/katex/mhchem.min.js" defer></script>
 <script src="/mwalimu-ai-format.js"></script>
+<script src="/mwalimu-exam-check.js"></script>
+<script>document.addEventListener('DOMContentLoaded',function(){if(window.MwalimuFormat)MwalimuFormat.renderPendingMath();});</script>
 <script>
 const SUPABASE_URL = "https://ilzbxafrtxfurccqdpub.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_xodjAhF80sHdlo_8TyDCEA_B2ZCA5t_";
@@ -575,7 +592,7 @@ async function copyMessage(bubble, raw, button){
     if(window.ClipboardItem&&navigator.clipboard&&navigator.clipboard.write){
       // Copies formatted content (headings and tables) so it pastes neatly into Word, plus plain text.
       await navigator.clipboard.write([new ClipboardItem({
-        'text/html':new Blob([bubble.innerHTML],{type:'text/html'}),
+        'text/html':new Blob([MwalimuFormat.plainMath(bubble.cloneNode(true)).innerHTML],{type:'text/html'}),
         'text/plain':new Blob([raw],{type:'text/plain'})
       })]);
     }else{
@@ -615,12 +632,13 @@ function safeFileName(t){
 function docHtml(bubble,title,forWord){
   const clone=bubble.cloneNode(true);
   clone.querySelectorAll('.message-actions,button').forEach(n=>n.remove());
+  if(forWord)MwalimuFormat.plainMath(clone); // Word cannot show KaTeX: fractions, powers and symbols as plain HTML
   if(forWord){ // Word ignores table borders from the stylesheet: put them on each cell
     clone.querySelectorAll('table').forEach(t=>{t.setAttribute('border','1');t.setAttribute('cellpadding','5');t.setAttribute('cellspacing','0');t.setAttribute('width','100%');t.style.borderCollapse='collapse';});
     clone.querySelectorAll('th,td').forEach(c=>{c.style.border='1px solid #555';c.style.padding='4pt 6pt';c.style.verticalAlign='top';if(c.tagName==='TH')c.style.background='#e6efe9';});
   }
   const esc=title.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
-  const wordHead=forWord?'<xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><style>@page{size:21cm 29.7cm;margin:2cm}</style>':'<style>@page{size:A4;margin:16mm}</style>';
+  const wordHead=forWord?'<xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><style>@page{size:21cm 29.7cm;margin:2cm}</style>':'<link rel="stylesheet" href="'+location.origin+'/vendor/katex/katex.min.css"><style>@page{size:A4;margin:16mm}.math-block{text-align:center;margin:8pt 0}</style>';
   return '<html'+(forWord?' xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"':'')+
     '><head><meta charset="utf-8"><title>'+esc+'</title>'+wordHead+'<style>'+DOC_CSS+'</style></head><body>'+
     clone.innerHTML+'<div class="mw-foot">Prepared with Mwalimu AI · mwalimu.site</div></body></html>';
@@ -643,10 +661,14 @@ function printPdf(bubble){
   const d=frame.contentDocument;
   d.open(); d.write(docHtml(bubble,title,false)); d.close();
   const prevTitle=document.title; document.title=safeFileName(title); // browsers name the PDF after the page title
-  setTimeout(()=>{
+  // wait for the maths fonts, then print (at most 2.5 s)
+  const go=()=>{
     try{frame.contentWindow.focus();frame.contentWindow.print();}catch(_){window.print();}
     setTimeout(()=>{document.title=prevTitle;frame.remove();},1500);
-  },250);
+  };
+  let fired=false;const once=()=>{if(!fired){fired=true;go();}};
+  setTimeout(once,2500);
+  setTimeout(()=>{try{d.fonts.ready.then(()=>setTimeout(once,150));}catch(_){once();}},200);
 }
 function addActions(body, bubble, raw){
   if(body.querySelector('.message-actions'))return;
@@ -761,7 +783,7 @@ async function sendPrompt(){
   const controller=new AbortController();
   const typer=MwalimuFormat.createTyper(ai.bubble,{onDraw:()=>scrollDown(false)});
   currentController=controller;currentTyper=typer;
-  let streamError='';
+  let streamError='',doneMeta=null;
   const dropIfEmpty=()=>{ // a chat whose only message failed should not stay in the history list
     if(!conversationHistory.length&&activeChatId){chatStore=chatStore.filter(c=>c.id!==activeChatId);saveStoredChats();activeChatId=null;renderHistory();}
   };
@@ -774,6 +796,10 @@ async function sendPrompt(){
     conversationHistory.push({role:'assistant',content:text});
     persistActiveChat();
     addActions(ai.body,ai.bubble,text);
+    // exam papers get an automatic check (runs in the browser; a fix is a new request only if the teacher asks)
+    if(!isError&&doneMeta&&doneMeta.doc_type==='exam'&&window.MwalimuExamCheck){
+      try{MwalimuExamCheck.render(ai.body,text,doneMeta.exam_expect,fix=>{promptBox.value=fix;sendPrompt();});}catch(e){console.warn('paper check failed',e);}
+    }
     if(note)setStatus(note,isError);
   };
 
@@ -799,8 +825,9 @@ async function sendPrompt(){
       const answer=payload&&(payload.text||payload.response);
       if(!payload||!payload.ok||!answer)throw new Error((payload&&payload.error)||'Mwalimu AI returned an empty response.');
       typer.push(answer);
+      doneMeta=payload;
     }else{
-      await readEventStream(resp,t=>typer.push(t),ev=>{if(ev.error)streamError=ev.error;});
+      await readEventStream(resp,t=>typer.push(t),ev=>{if(ev.error)streamError=ev.error;if(ev.done)doneMeta=ev;});
     }
     const answer=await typer.end();
     if(!answer.trim())throw new Error(streamError||'Mwalimu AI returned an empty response.');
