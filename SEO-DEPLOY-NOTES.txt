@@ -90,3 +90,73 @@ CLASS & SUBJECT PAGES (5 DEC 2026)
 - Resource pages now show the class in full ("Senior 6"), the exam, and the file name
   (phone numbers in file names are removed before display).
 - resources.html has a "Browse by class" block linking to the class pages.
+
+SEO AUTOPILOT (6 DEC 2026)
+Runs by itself. The only manual job is uploading files (the admin "SEO autopilot" view lists what to upload).
+- Supabase Edge Function seo-engine (supabase/functions/seo-engine) does one task per call; pg_cron jobs
+  "mwalimu-seo-*" call it (supabase/migrations/20261206_seo_autopilot_schedule.sql). Times are UTC.
+    collect   daily 02:15        Search Console clicks/impressions/positions → seo_search_daily (16 months kept)
+    inspect   hourly :25         URL Inspection of sitemap pages → seo_url_status; pages unindexed >7 days are "boosted"
+    enrich    every 20 min       reads each uploaded file (Cloudflare AI) → summary, topics, sample questions, FAQ
+                                 in resource_seo, shown on the resource page. Scanned PDFs are skipped unless
+                                 Gemini works (GEMINI_API_KEY needs billing); retried weekly.
+    hubs      03:40 and 15:40    intro + FAQ for each class/subject page → hub_seo (only when its files change)
+    health    daily 05:05        sitemap, sample pages, title tests, Search Console sitemap errors, job notifier,
+                                 failed runs → seo_health. Resubmits a missing sitemap; reverts tests on broken pages.
+    gaps      Monday 04:30       searches for a class/subject with no files → seo_wishlist (upload wishlist)
+    optimize  Monday 04:40       title/description experiments (seo_overrides) on pages with impressions but
+                                 low CTR; judged after 28 days: kept if CTR and clicks held up, else reverted.
+    report    Monday 05:20       weekly summary → seo_reports; resubmits the sitemap.
+  Every run is logged in seo_runs. Tables: supabase/migrations/20261206_seo_autopilot.sql.
+- The Worker (worker/seo.js) applies live title experiments to any page and adds a
+  "New on Mwalimu.site" block (boosted pages) above the footer of / and /resources. Data cached 5 minutes;
+  if Supabase is down pages are served unchanged. wrangler.jsonc run_worker_first now includes the main pages.
+- Admin dashboard → menu → "SEO autopilot": weekly numbers, upload wishlist, health, experiments, indexing.
+- Secrets used: INDEXING_CRON_SECRET, GOOGLE_SERVICE_ACCOUNT_JSON, CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN,
+  GEMINI_API_KEY (optional), SUPABASE_SERVICE_ROLE_KEY.
+  Since files moved to Cloudflare R2 (18 Dec 2026) it also uses MWALIMU_FILES_KEY (already set for the Telegram bot)
+  to read new files through mwalimu.site/api/files; redeploy seo-engine after this change is live.
+- Manual run of one task (SQL editor): select net.http_post(url := '…/functions/v1/seo-engine', headers := …,
+  body := '{"task":"health"}'::jsonb, timeout_milliseconds := 150000);
+
+O-LEVEL & A-LEVEL SUBJECT PAGES (28 DEC 2026)
+- /resources/a-level-biology, /resources/a-level-biology-notes, /resources/o-level-chemistry-exam-papers …
+  target searches by stage ("a level biology notes"). A-Level = S5–S6, O-Level = S1–S4.
+- Built live from published resources, with topics and summaries from resource_seo. A page enters the
+  sitemap and the site's link lists once it has 3 resources (STAGE_MIN in functions/_lib/curriculum.js);
+  below that it is noindex.
+- Linked from the homepage, /resources, the class/subject pages and each resource page.
+
+DASHBOARD GOOGLE NUMBERS (28 DEC 2026)
+- Clicks, impressions and position on the "SEO autopilot" view now come from Search Console's own totals
+  and refresh daily. Before, they were added up per search, and Google leaves rare searches out of that list.
+- Needs seo-engine redeployed.
+
+VISITORS BY COUNTRY + SIGN-UP (30 DEC 2026)
+- Each visit stores its two-letter country (supabase/migrations/20261230_visitor_country.sql, already applied).
+  Admin → Analytics shows Uganda separately. Visits before 30 Dec 2026 have no country.
+- Supabase Auth: "Confirm email" is off, because the built-in sender allows only 2 emails an hour and was
+  blocking sign-ups. Connect a custom SMTP service before turning it back on.
+
+WELCOME EMAIL (31 DEC 2026)
+- New members get one email from hello@mwalimu.site within about 5 minutes of signing up. Sent through Brevo by the
+  welcome-email function (supabase/functions/welcome-email), called by the pg_cron job "mwalimu-welcome-email".
+- Needs the Brevo key (see below). Without it nothing is sent and nothing breaks.
+- Results are in the welcome_emails table. Limit: 100 a day (claim_welcome_emails).
+- Deploy with JWT verification off; it checks the x-mwalimu-cron-secret header instead.
+
+BREVO KEY + FORGOT PASSWORD (31 DEC 2026)
+- The Brevo API key is kept in Vault as "brevo_api_key". The owner saves it once at /connect-email#<code>. For a new link, insert
+  the SHA-256 of a random 32-64 character code into mail_setup_codes with an expiry time.
+- forgot-password.js adds "Forgot password?" to the member sign-in boxes. The member-mail function emails a link to
+  /reset-password. It does not use Supabase's own mail sender, so the 2-an-hour limit does not apply.
+- Limits are in claim_password_reset (supabase/migrations/20261231_member_mail.sql). Deploy with JWT verification off.
+
+NEWS EMAILS (1 JAN 2027)
+- email-news.js adds the "Email me new resources" box to the sign-up forms and asks signed-in members once. Answers: email_news table.
+- Emails are written in the jobs bot by an administrator (/email, /weekly; telegram-jobs/mail.ts) and sent by the news-mail function.
+  Adverts and the weekly email go only to people on the list. "Important message" goes to every member.
+- Weekly email: pg_cron "mwalimu-weekly-mail", Friday 18:12 Kampala, only while email_settings.weekly_on is true.
+- Limit: 150 a day (claim_email_sends); the rest waits for the next day. Brevo's free plan allows 300 a day for everything.
+- The Brevo list (email_settings.brevo_list_id) is kept in step by news-mail?action=run. Unsubscribing in either place works.
+- Deploy news-mail and telegram-jobs (with mail.ts) with JWT verification off.

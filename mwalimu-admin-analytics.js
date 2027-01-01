@@ -184,6 +184,15 @@
   <div class="mwa-today" id="mwaToday"></div>
   <p class="mwa-status" id="mwaStatus" role="status" hidden></p>
 
+  <section class="mwa-card" style="margin-top:16px">
+    <h2>Visitors from Uganda</h2><p class="sub" id="mwaUgSub">&nbsp;</p>
+    <div class="mwa-today" id="mwaUg" style="margin:0 0 14px"></div>
+    <div class="mwa-grid" style="margin-top:0">
+      <div><h3 style="margin:0 0 8px;font-size:14px">Pages Ugandans open</h3><div class="mwa-list" id="mwaUgPages"></div></div>
+      <div><h3 style="margin:0 0 8px;font-size:14px">Visitors by country</h3><div class="mwa-list" id="mwaCountries"></div></div>
+    </div>
+  </section>
+
   <div class="mwa-kpis" id="mwaKpis" role="group" aria-label="Choose the metric for the daily chart"></div>
 
   <section class="mwa-card">
@@ -284,9 +293,13 @@
     if (btn) { btn.disabled = true; btn.textContent = "Loading…"; }
     const status = $("mwaStatus");
     try {
-      const { data, error } = await db.rpc("mwalimu_admin_analytics", { p_days: state.days });
+      const [{ data, error }, geo] = await Promise.all([
+        db.rpc("mwalimu_admin_analytics", { p_days: state.days }),
+        db.rpc("mwalimu_admin_countries", { p_days: state.days })
+      ]);
       if (error) throw error;
       state.data = data;
+      state.geo = geo.error ? null : geo.data;
       state.loadedAt = new Date();
       status.hidden = true;
       render();
@@ -516,7 +529,33 @@
     }).join("");
   }
 
+  function renderCountries() {
+    const g = state.geo;
+    if (!g) {
+      $("mwaUgSub").textContent = "Country figures could not be loaded.";
+      ["mwaUg", "mwaUgPages", "mwaCountries"].forEach(id => { $(id).innerHTML = ""; });
+      return;
+    }
+    const since = g.since ? new Date(g.since).toLocaleDateString("en-GB", { day: "numeric", month: "long" }) : "";
+    $("mwaUgSub").textContent = since
+      ? `Last ${state.days} days. Country recorded since ${since}. Many foreign visits are bots, so this is the truer count.`
+      : "Country is recorded from now on. The first visits will appear here soon.";
+    const u = g.uganda || {}, o = g.other || {};
+    $("mwaUg").innerHTML = `
+      <span><b>${fmt(u.visitors_today)}</b> from Uganda today</span>
+      <span><b>${fmt(u.visitors)}</b> Ugandan visitors</span>
+      <span><b>${fmt(u.visits)}</b> Ugandan visits</span>
+      <span><b>${fmt(o.visitors)}</b> visitors from elsewhere</span>`;
+    let names = null;
+    try { names = new Intl.DisplayNames(["en"], { type: "region" }); } catch (e) { /* show the code */ }
+    const country = c => { try { return names?.of(c) || c; } catch (e) { return c; } };
+    const visits = x => `${fmt(x.visits)} visit${Number(x.visits) === 1 ? "" : "s"}`;
+    $("mwaUgPages").innerHTML = rankRows(g.uganda_pages || [], { name: p => p.path, sub: visits, value: p => Number(p.visitors), color: GREEN, href: p => p.path });
+    $("mwaCountries").innerHTML = rankRows(g.countries || [], { name: c => country(c.country), sub: visits, value: c => Number(c.visitors), color: GOLD });
+  }
+
   function renderLists() {
+    renderCountries();
     const d = state.data;
     $("mwaResSub").textContent = `Last ${state.days} days · ${fmt(d.totals.downloads)} downloads in total`;
     $("mwaTopRes").innerHTML = rankRows(d.top_resources || [], {

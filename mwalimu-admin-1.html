@@ -154,6 +154,8 @@ label{display:block;font-weight:750;font-size:12px;margin:13px 0 6px}input,selec
 const SUPABASE_URL="https://ilzbxafrtxfurccqdpub.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY="sb_publishable_xodjAhF80sHdlo_8TyDCEA_B2ZCA5t_";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+// Resource files are stored in Cloudflare R2 through the site's /api/files endpoint.
+async function filesApi(method,path,body,type){const {data}=await db.auth.getSession();const headers={Authorization:'Bearer '+(data.session?.access_token||'')};if(type)headers['Content-Type']=type;const r=await fetch('/api/files?path='+encodeURIComponent(path),{method,headers,body});if(!r.ok)throw new Error((await r.json().catch(()=>null))?.error||'File storage request failed.');return r.json()}
 const $=id=>document.getElementById(id);
 let user=null,resources=[],editing=null,recoveryMode=false;
 const subjects={primary:["English","Literacy","Mathematics","Science","Social Studies","Religious Education"],secondary:["Biology","Chemistry","Physics","Mathematics","English","Literature in English","Geography","History","ICT","Agriculture","Entrepreneurship","Economics","Christian Religious Education","Islamic Religious Education","Kiswahili","General Paper","Subsidiary Mathematics","Physical Education","Art and Design","Technology and Design","Nutrition and Food Technology"]};
@@ -230,7 +232,7 @@ const f=$("file").files[0];if(!editing&&!f){setStatus("formStatus","Choose a fil
 $("saveBtn").disabled=true;setStatus("formStatus",editing?"Saving changes…":"Uploading file…");
 try{
 let filePath=editing?.file_path||null,fileName=editing?.file_name||null,mimeType=editing?.mime_type||null,size=editing?.file_size_bytes||null;
-if(f){const ext=(f.name.split(".").pop()||"file").toLowerCase();filePath=`${$("level").value}/${$("classLevel").value}/${crypto.randomUUID()}.${ext}`;const up=await db.storage.from("mwalimu-resources").upload(filePath,f,{contentType:f.type||"application/octet-stream",upsert:false});if(up.error)throw up.error;fileName=f.name;mimeType=f.type||null;size=f.size}
+if(f){const ext=(f.name.split(".").pop()||"file").toLowerCase();filePath=`${$("level").value}/${$("classLevel").value}/${crypto.randomUUID()}.${ext}`;await filesApi('PUT',filePath,f,f.type||'application/octet-stream');fileName=f.name;mimeType=f.type||null;size=f.size}
 const record={level:$("level").value,class_level:$("classLevel").value,subject:$("subject").value,term:$("term").value||null,resource_type:$("resourceType").value,title:$("title").value.trim(),description:$("description").value.trim()||null,file_path:filePath,file_name:fileName,mime_type:mimeType,file_size_bytes:size};
 let result;if(editing)result=await db.from("resources").update(record).eq("id",editing.id);else result=await db.from("resources").insert({...record,is_published:false,created_by:user.id});
 if(result.error)throw result.error;
@@ -241,7 +243,7 @@ $("resourceList").addEventListener("click",async e=>{const b=e.target.closest("b
 try{
 if(b.dataset.action==="edit"){editing=r;$("level").value=r.level;populateClasses();$("classLevel").value=r.class_level;$("subject").value=r.subject;$("term").value=r.term||"";$("resourceType").value=r.resource_type;$("title").value=r.title;$("description").value=r.description||"";$("file").value="";$("file").required=false;$("formTitle").textContent="Edit resource";$("saveBtn").textContent="Save changes";$("cancelEdit").hidden=false;window.scrollTo({top:0,behavior:"smooth"});return}
 if(b.dataset.action==="toggle"){const {error}=await db.from("resources").update({is_published:!r.is_published,updated_at:new Date().toISOString()}).eq("id",r.id);if(error)throw error}
-if(b.dataset.action==="delete"){if(!confirm(`Delete “${r.title}” and its uploaded file? This cannot be undone.`))return;const {error:storageError}=await db.storage.from("mwalimu-resources").remove([r.file_path]);if(storageError)throw storageError;const {error}=await db.from("resources").delete().eq("id",r.id);if(error)throw error}
+if(b.dataset.action==="delete"){if(!confirm(`Delete “${r.title}” and its uploaded file? This cannot be undone.`))return;await filesApi("DELETE",r.file_path);await db.storage.from("mwalimu-resources").remove([r.file_path]);const {error}=await db.from("resources").delete().eq("id",r.id);if(error)throw error}
 await loadResources()
 }catch(err){alert(err.message||"Action failed.")}finally{b.disabled=false}
 });
