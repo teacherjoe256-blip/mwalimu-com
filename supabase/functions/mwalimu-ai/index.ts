@@ -1339,12 +1339,12 @@ function providerChain(): Provider[] {
   return [
     groq("openai/gpt-oss-120b", 8000, { reasoning_effort: "low", include_reasoning: false }),    // 1. GPT-OSS 120B (Groq)
     cloudflareChat("@cf/openai/gpt-oss-120b", { reasoning_effort: "low" }),                    // 2. GPT-OSS 120B (Cloudflare Workers AI)
-    openrouter("openai/gpt-oss-120b:free"),                                                     // 3. GPT-OSS 120B (OpenRouter)
+    openrouter("nvidia/nemotron-3-ultra-550b-a55b:free"),                                       // 3. Nemotron 3 Ultra 550B (OpenRouter, needs OPENROUTER_API_KEY)
     geminiProvider,                                                                             // 3. Gemini 2.5 Flash (needs Google billing)
     mistral("mistral-large-latest"),                                                            // 4. Mistral Large
-    groq("qwen/qwen3.6-27b", 8000, { reasoning_format: "hidden" }),                             // 5. Qwen 3.6 27B (Groq)
+    groq("qwen/qwen3.8-27b", 8000, { reasoning_format: "hidden" }),                             // 5. Qwen 3.8 27B (Groq; 3.6 was retired)
     mistral("mistral-small-latest"),                                                            // 6. Mistral Small
-    openrouter("meta-llama/llama-3.3-70b-instruct:free"),                                       // 7. Llama 3.3 70B (OpenRouter)
+    openrouter("z-ai/glm-5.3:free"),                                                            // 7. GLM 5.3 (OpenRouter, needs OPENROUTER_API_KEY)
     cloudflareProvider                                                                          // 8. Llama 3.3 70B, then Llama 3.1 8B (Cloudflare)
   ];
 }

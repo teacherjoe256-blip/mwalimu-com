@@ -587,14 +587,75 @@ async function copyMessage(bubble, raw, button){
     catch(__){done('Copy failed');}
   }
 }
+// ---- Download as Word / print or save as PDF ----
+const DOC_CSS='body{font-family:Arial,Helvetica,sans-serif;font-size:12pt;line-height:1.45;color:#111;margin:0}'+
+  'h1,h2,h3,h4{font-family:Arial,Helvetica,sans-serif;color:#111}h1{font-size:17pt;margin:0 0 8pt}h2{font-size:14pt;margin:14pt 0 6pt}h3{font-size:12.5pt;margin:12pt 0 4pt}'+
+  'p{margin:0 0 7pt}ul,ol{margin:0 0 8pt 18pt;padding:0}li{margin:0 0 3pt}'+
+  'table{border-collapse:collapse;width:100%;margin:6pt 0 10pt}th,td{border:1px solid #555;padding:4pt 6pt;vertical-align:top;text-align:left}'+
+  'th{background:#e6efe9;font-weight:bold}hr{border:0;border-top:1px solid #999;margin:10pt 0}code{font-family:Consolas,monospace}'+
+  '.mw-foot{margin-top:18pt;font-size:9pt;color:#666;border-top:1px solid #ccc;padding-top:4pt}';
+function docTitle(bubble){
+  // a real title heading if the answer starts with one; otherwise the first lines (e.g. exam headers), skipping [PLACEHOLDERS]
+  const first=bubble.firstElementChild;
+  let t='';
+  if(first&&/^H[1-3]$/.test(first.tagName))t=first.textContent;
+  else{
+    const lines=(bubble.innerText||bubble.textContent||'').split('\n').map(l=>l.trim()).filter(l=>l&&!/^\[.*\]$/.test(l));
+    t=lines.slice(0,2).join(' - ');
+  }
+  t=t.replace(/[\[\]*#]/g,'').trim();
+  return (t||'Mwalimu AI document').slice(0,80);
+}
+function safeFileName(t){
+  // plain ASCII, no characters Windows or phones reject, cut at a word boundary
+  let n=t.normalize('NFKD').replace(/[\u2013\u2014]/g,'-').replace(/[^\x20-\x7E]/g,'').replace(/[\\/:*?"<>|()]+/g,' ').replace(/\s+/g,' ').trim();
+  if(n.length>70)n=n.slice(0,70).replace(/\s+\S*$/,'');
+  return n.replace(/[\s.-]+$/,'')||'Mwalimu AI document';
+}
+function docHtml(bubble,title,forWord){
+  const clone=bubble.cloneNode(true);
+  clone.querySelectorAll('.message-actions,button').forEach(n=>n.remove());
+  if(forWord){ // Word ignores table borders from the stylesheet: put them on each cell
+    clone.querySelectorAll('table').forEach(t=>{t.setAttribute('border','1');t.setAttribute('cellpadding','5');t.setAttribute('cellspacing','0');t.setAttribute('width','100%');t.style.borderCollapse='collapse';});
+    clone.querySelectorAll('th,td').forEach(c=>{c.style.border='1px solid #555';c.style.padding='4pt 6pt';c.style.verticalAlign='top';if(c.tagName==='TH')c.style.background='#e6efe9';});
+  }
+  const esc=title.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+  const wordHead=forWord?'<xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><style>@page{size:21cm 29.7cm;margin:2cm}</style>':'<style>@page{size:A4;margin:16mm}</style>';
+  return '<html'+(forWord?' xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"':'')+
+    '><head><meta charset="utf-8"><title>'+esc+'</title>'+wordHead+'<style>'+DOC_CSS+'</style></head><body>'+
+    clone.innerHTML+'<div class="mw-foot">Prepared with Mwalimu AI · mwalimu.site</div></body></html>';
+}
+function downloadWord(bubble,button){
+  const title=docTitle(bubble);
+  const blob=new Blob(['\ufeff',docHtml(bubble,title,true)],{type:'application/msword'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob); a.download=safeFileName(title)+'.doc';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  button.textContent='Downloaded ✓'; setTimeout(()=>{button.textContent='Word';},1800);
+}
+function printPdf(bubble){
+  const title=docTitle(bubble);
+  const frame=document.createElement('iframe');
+  frame.setAttribute('aria-hidden','true');
+  frame.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+  document.body.appendChild(frame);
+  const d=frame.contentDocument;
+  d.open(); d.write(docHtml(bubble,title,false)); d.close();
+  const prevTitle=document.title; document.title=safeFileName(title); // browsers name the PDF after the page title
+  setTimeout(()=>{
+    try{frame.contentWindow.focus();frame.contentWindow.print();}catch(_){window.print();}
+    setTimeout(()=>{document.title=prevTitle;frame.remove();},1500);
+  },250);
+}
 function addActions(body, bubble, raw){
   if(body.querySelector('.message-actions'))return;
   const bar=document.createElement('div');
   bar.className='message-actions';
-  const copy=document.createElement('button');
-  copy.type='button'; copy.className='msg-btn'; copy.textContent='Copy';
-  copy.addEventListener('click',()=>copyMessage(bubble,raw,copy));
-  bar.appendChild(copy);
+  const btn=(label,title,fn)=>{const b=document.createElement('button');b.type='button';b.className='msg-btn';b.textContent=label;b.title=title;b.addEventListener('click',()=>fn(b));bar.appendChild(b);return b;};
+  btn('Copy','Copy with headings and tables',b=>copyMessage(bubble,raw,b));
+  btn('Word','Download as a Word document',b=>downloadWord(bubble,b));
+  btn('PDF','Print or save as PDF',()=>printPdf(bubble));
   body.appendChild(bar);
 }
 function addMessage(role, text, opts={}){
