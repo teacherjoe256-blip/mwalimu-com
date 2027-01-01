@@ -324,6 +324,16 @@ async function firstThatWorks<T>(tries: [string, () => Promise<T>][]): Promise<{
   throw new Error(errors.join(" | ") || "no AI service is set up");
 }
 
+// The free AI services allow only so much a minute. When that is the problem, wait for the next minute and try again.
+const isBusy = (e: unknown) => /HTTP (?:429|5\d\d)/.test(String((e as Error)?.message));
+async function patiently<T>(work: () => Promise<T>): Promise<T> {
+  try { return await work(); } catch (e) {
+    if (!isBusy(e)) throw e;
+    await new Promise((ok) => setTimeout(ok, 40000));
+    return work();
+  }
+}
+
 const TRANSCRIBE = "Copy out every word of text in this job advert exactly as written, line by line. Write each line once. Copy phone numbers, emails and dates digit by digit. Do not add, correct, translate or summarise anything. Reply with the text only. If there is no text, reply NO TEXT.";
 
 export async function readFlyer(bytes: Uint8Array, mime: string) {
@@ -368,7 +378,7 @@ export async function readFlyer(bytes: Uint8Array, mime: string) {
     }, 45000);
     return need((j.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || "").join(""));
   }]);
-  return firstThatWorks(tries);
+  return patiently(() => firstThatWorks(tries));
 }
 
 const RULES = (today: string) => `You sort Ugandan school job adverts into fields. Today is ${today}.
@@ -490,11 +500,11 @@ export async function sortAdvert(source: string, test: { backup?: boolean; raw?:
   const groq = (model: string, effort: string) => chat("https://api.groq.com/openai/v1/chat/completions", env("GROQ_API_KEY"), model, { reasoning_effort: effort, max_completion_tokens: 4500, response_format: LAYOUT });
   if (env("GROQ_API_KEY")) { // each has its own limits, for when the one before is busy
     if (!test.backup) tries.push(["groq", groq("openai/gpt-oss-120b", "low")]);
-    tries.push(["groq-small", groq("openai/gpt-oss-20b", "low")], ["groq-third", groq("qwen/qwen3.8-27b", "none")]);
+    tries.push(["groq-small", groq("openai/gpt-oss-20b", "low")]);
   }
   if (env("MISTRAL_API_KEY")) tries.push(["mistral", chat("https://api.mistral.ai/v1/chat/completions", env("MISTRAL_API_KEY"), "mistral-medium-latest")]);
   if (env("MISTRAL_API_KEY")) tries.push(["mistral-small", chat("https://api.mistral.ai/v1/chat/completions", env("MISTRAL_API_KEY"), "mistral-small-latest")]);
-  const { value, by } = await firstThatWorks(tries);
+  const { value, by } = await patiently(() => firstThatWorks(tries));
   const nameOf = (n: number) => text1(value.positions[n - 1]?.name, 120)!;
   const rebuilt: string[] = [];
   // What the AI did not even list.
@@ -634,7 +644,7 @@ async function takeAdvert(msg: any, source: string, waiting: number | null) {
     : say(chatId, text);
   let jobs: Job[], other: string[], rebuilt: string[];
   try { ({ jobs, other, rebuilt } = await sortAdvert(source)); } catch {
-    return done("😕 The AI services are busy right now. Please send it again in a minute.");
+    return done("😕 The AI services are busy right now. Please send it again in 2 minutes.");
   }
   const list = (names: string[]) => names.map((n) => `• ${esc(n)}`).join("\n");
   const notes = (rebuilt.length ? `\n\n⚠️ <b>Check these against the advert.</b> I could only fill in part of them, without the requirements:\n${list(rebuilt)}` : "") +
@@ -690,7 +700,7 @@ async function postAll(first: Row, chatId: number, messageId: number) {
 async function onFile(msg: any, fileId: string, mime: string, size: number) {
   const chatId = msg.chat.id;
   if (size > MAX_BYTES) return say(chatId, "⚠️ That file is too big. Please send one under 15 MB.");
-  const waiting = (await say(chatId, "🔎 Reading the flyer…", { reply_to_message_id: msg.message_id })).result?.message_id ?? null;
+  const waiting = (await say(chatId, "🔎 Reading the flyer… This can take a minute when I am busy.", { reply_to_message_id: msg.message_id })).result?.message_id ?? null;
   let text: string;
   try {
     const info = await tg("getFile", { file_id: fileId });
@@ -700,6 +710,7 @@ async function onFile(msg: any, fileId: string, mime: string, size: number) {
     text = onceOnly((await readFlyer(new Uint8Array(await file.arrayBuffer()), mime)).value);
   } catch (e) {
     console.error("flyer failed", (e as Error).message);
+    if (isBusy(e)) return tg("editMessageText", { chat_id: chatId, message_id: waiting, text: "⏳ The AI service is busy right now, so I have not read this flyer. Please send it again in 2 minutes." });
     return tg("editMessageText", { chat_id: chatId, message_id: waiting, text: "😕 I couldn't read that flyer. Try a clearer picture, or type the details and send them as a message." });
   }
   return takeAdvert(msg, msg.caption ? `${text}\n\n${msg.caption}` : text, waiting);
